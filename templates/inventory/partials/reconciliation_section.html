@@ -1,0 +1,355 @@
+{%load humanize%}
+<div id="reconciliation-section" class="space-y-6">
+    {%include "core/partials/messages.html"%}
+
+    <!-- Period Selector Header -->
+    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-extrabold text-slate-900">15-Day Cooler Mass-Balance &amp; Shrinkage Audit</h2>
+            <p class="text-xs text-slate-500">Compares book cooler inventory (Opening + Farmer Collections − Tanker Dispatches) against physical closing dipstick stock.</p>
+        </div>
+
+        <form method="get"
+              action="{%url 'inventory:reconciliation_detail'%}"
+              hx-get="{%url 'inventory:reconciliation_detail'%}"
+              hx-target="#reconciliation-section"
+              hx-swap="outerHTML"
+              class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Settlement Window:</label>
+            <select name="period"
+                    onchange="this.form.requestSubmit()"
+                    class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#ff6b2b] focus:outline-none">
+                {%for p in all_periods%}
+                <option value="{{p.pk}}" {%if selected_period and p.pk == selected_period.pk%}selected{%endif%}>
+                    {{p.name}} ({{p.start_date|date:"M d"}}–{{p.end_date|date:"M d, Y"}}) · {{p.status}}
+                </option>
+                {%endfor%}
+            </select>
+        </form>
+    </div>
+
+    {%if selected_period and selected_period.status == 'LOCKED' or selected_period and selected_period.status == 'SETTLED'%}
+    <div class="rounded-xl bg-emerald-950 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div>
+            <p class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Period Locked &amp; Verified</p>
+            <p class="text-sm font-semibold mt-0.5">{{selected_period.name}} cooler audit is locked ({{selected_period.get_status_display}}). Ready for 15-day farmer settlement &amp; payouts.</p>
+        </div>
+        <a href="{%url 'finance:settlement_list'%}?period={{selected_period.pk}}" class="inline-flex items-center gap-2 rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition">
+            Proceed to 15-Day Farmer Settlements →
+        </a>
+    </div>
+    {%endif%}
+
+    {%if reconciliation and selected_period%}
+    <!-- Mass Balance Equation Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">1. Opening Cooler Stock</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-slate-800">{{reconciliation.opening_stock_litres|intcomma}} <span class="text-xs text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-400">Carryover from prior window</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">2. + Total Collected</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-emerald-700">+{{reconciliation.total_collected_litres|intcomma}} <span class="text-xs text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-400">Farmer weigh-ins in window</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">3. − Total Loaded Out</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-blue-700">−{{reconciliation.total_loaded_litres|intcomma}} <span class="text-xs text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-400">Dispatched to processors</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-600">4. = Expected Closing</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-slate-900">{{reconciliation.expected_closing_stock_litres|intcomma}} <span class="text-xs text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-400">Book cooler tank balance</p>
+        </div>
+
+        <div class="rounded-xl p-4 shadow-xs {%if reconciliation.status == 'FLAGGED_FOR_INVESTIGATION'%}bg-rose-600 text-white{%elif reconciliation.status == 'INVESTIGATED_RESOLVED'%}bg-[#0e1726] text-white{%else%}bg-emerald-600 text-white{%endif%}">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider opacity-80">5. Cooler Variance</span>
+                <span class="px-2 py-0.5 rounded bg-black/20 text-[10px] font-bold">{{reconciliation.get_status_display}}</span>
+            </div>
+            <p class="mt-1.5 text-xl font-extrabold font-mono">{{reconciliation.variance_litres|intcomma}} <span class="text-xs opacity-80">L</span></p>
+            <p class="mt-1 text-[11px] opacity-85">Physical Dip: <strong class="font-mono">{{reconciliation.physical_closing_stock_litres|intcomma}} L</strong></p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">6. Shrinkage %</span>
+                {%if reconciliation.is_high_shrinkage%}
+                <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold uppercase">High Shrinkage (&gt;0.5%)</span>
+                {%else%}
+                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-bold">Within Tolerance</span>
+                {%endif%}
+            </div>
+            <p class="mt-1.5 text-xl font-extrabold font-mono {%if reconciliation.is_high_shrinkage%}text-rose-600{%else%}text-slate-900{%endif%}">{{reconciliation.shrinkage_pct}}%</p>
+            <p class="mt-1 text-[11px] text-slate-500">Net Unexplained: <strong class="font-mono text-slate-800">{{reconciliation.net_unexplained_variance_litres|intcomma}} L</strong></p>
+        </div>
+    </div>
+
+    <!-- Whole-Period Collections vs Loadings Difference Banner -->
+    <div class="bg-[#0e1726] text-white rounded-xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Whole-Period Collection vs. Loading Difference</span>
+            <p class="mt-1 text-sm font-semibold text-slate-200">
+                Total Collected (<strong class="font-mono text-emerald-400">{{reconciliation.total_collected_litres|intcomma}} L</strong>)
+                − Total Loaded (<strong class="font-mono text-sky-400">{{reconciliation.total_loaded_litres|intcomma}} L</strong>)
+                = <strong class="font-mono text-lg {%if reconciliation.net_collection_vs_loading_diff_litres >= 0%}text-emerald-400{%else%}text-amber-400{%endif%}">
+                    {%if reconciliation.net_collection_vs_loading_diff_litres > 0%}+{%endif%}{{reconciliation.net_collection_vs_loading_diff_litres|intcomma}} L
+                </strong>
+                ({%if reconciliation.net_collection_vs_loading_diff_litres >= 0%}Net Period Tank Build-Up{%else%}Net Period Tank Drawdown{%endif%})
+            </p>
+        </div>
+        <div class="text-right font-mono text-xs text-slate-300">
+            <div>Opening ({{reconciliation.opening_stock_litres|intcomma}} L) + Net Diff ({{reconciliation.net_collection_vs_loading_diff_litres|intcomma}} L) = Expected Closing (<strong class="text-white">{{reconciliation.expected_closing_stock_litres|intcomma}} L</strong>)</div>
+            <div>Physical Dipstick (<strong class="text-[#ff6b2b]">{{reconciliation.physical_closing_stock_litres|intcomma}} L</strong>) − Expected ({{reconciliation.expected_closing_stock_litres|intcomma}} L) = Variance (<strong class="{%if reconciliation.variance_litres < 0%}text-rose-400{%else%}text-emerald-400{%endif%}">{{reconciliation.variance_litres|intcomma}} L</strong>)</div>
+        </div>
+    </div>
+
+    <!-- Investigation & Sign-Off Form -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Physical Dipstick Verification &amp; Variance Investigation</h3>
+                <p class="text-xs text-slate-500">Any non-zero variance is automatically flagged as <strong>FLAGGED FOR INVESTIGATION</strong> until root cause and audit notes are recorded.</p>
+            </div>
+            {%if reconciliation.reconciled_by%}
+            <span class="text-xs text-slate-400">Last updated by <strong class="text-slate-700">{{reconciliation.reconciled_by.username}}</strong></span>
+            {%endif%}
+        </div>
+
+        {%if can_reconcile%}
+        <form method="post"
+              action="{%url 'inventory:reconciliation_save' selected_period.pk%}"
+              hx-post="{%url 'inventory:reconciliation_save' selected_period.pk%}"
+              hx-target="#reconciliation-section"
+              hx-swap="outerHTML"
+              class="p-6 space-y-4">
+            {%csrf_token%}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Physical Closing Dipstick (Litres) *</label>
+                    {{recon_form.physical_closing_stock_litres}}
+                    {%if recon_form.physical_closing_stock_litres.errors%}<p class="mt-1 text-xs text-rose-600">{{recon_form.physical_closing_stock_litres.errors.0}}</p>{%endif%}
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Approved Adjustment (Litres)</label>
+                    {{recon_form.approved_adjustment_litres}}
+                    {%if recon_form.approved_adjustment_litres.errors%}<p class="mt-1 text-xs text-rose-600">{{recon_form.approved_adjustment_litres.errors.0}}</p>{%endif%}
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Variance Root Cause *</label>
+                    {{recon_form.variance_cause}}
+                    {%if recon_form.variance_cause.errors%}<p class="mt-1 text-xs text-rose-600">{{recon_form.variance_cause.errors.0}}</p>{%endif%}
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Variance Investigation Findings &amp; Sign-Off Notes</label>
+                {{recon_form.investigation_notes}}
+                {%if recon_form.investigation_notes.errors%}<p class="mt-1 text-xs text-rose-600">{{recon_form.investigation_notes.errors.0}}</p>{%endif%}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div class="text-xs text-slate-500">
+                    Net Unexplained Variance (L): <strong class="font-mono text-slate-800">{{reconciliation.net_unexplained_variance_litres|intcomma}} L</strong> · Shrinkage: <strong class="font-mono {%if reconciliation.is_high_shrinkage%}text-rose-600{%else%}text-slate-800{%endif%}">{{reconciliation.shrinkage_pct}}%</strong>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0e1726] hover:bg-slate-800 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                        <span>Save Dipstick &amp; Investigation Audit</span>
+                    </button>
+                    {%if selected_period.is_editable%}
+                    <button type="submit" name="lock_period" value="1"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                        <span>🔒 Save &amp; Lock Settlement Period</span>
+                    </button>
+                    {%endif%}
+                </div>
+            </div>
+        </form>
+        {%else%}
+        <div class="p-6 text-xs text-slate-500">
+            Read-only view. Only <strong>Plant Manager</strong> or <strong>Accountant</strong> roles can sign off on Cooler Reconciliation.
+        </div>
+        {%endif%}
+    </div>
+
+    <!-- Daily Collection vs. Loading Breakdown & Visual Trend -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Daily Collection vs. Loading Breakdown &amp; Trend ({{selected_period.name}})</h3>
+                <p class="text-xs text-slate-500">Day-by-day comparison of farmer collections vs. processor tanker loadings, daily tank build-up/drawdown, running expected stock, and transit loss.</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-bold">
+                <span class="inline-flex items-center gap-1 text-emerald-700"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Collected</span>
+                <span class="inline-flex items-center gap-1 text-blue-700"><span class="h-2.5 w-2.5 rounded-full bg-blue-500"></span> Loaded</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Date</th>
+                        <th class="px-4 py-3 text-right">Daily Collected (L)</th>
+                        <th class="px-4 py-3 text-right">Daily Loaded (L)</th>
+                        <th class="px-4 py-3 text-right">Daily Difference (Col − Load)</th>
+                        <th class="px-4 py-3">Volume Trend Bar</th>
+                        <th class="px-4 py-3 text-right">Running Expected Stock</th>
+                        <th class="px-4 py-3 text-right">Transit Loss</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {%for day in daily_trend_rows%}
+                    <tr class="hover:bg-slate-50/80 transition {%if not day.has_activity%}opacity-60{%endif%}">
+                        <td class="px-4 py-2.5 font-mono font-bold text-slate-700">{{day.date|date:"Y-m-d (D)"}}</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">{%if day.daily_collected_litres > 0%}+{{day.daily_collected_litres|intcomma}} L{%else%}0.00 L{%endif%}</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold text-blue-700">{%if day.daily_loaded_litres > 0%}−{{day.daily_loaded_litres|intcomma}} L{%else%}0.00 L{%endif%}</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-extrabold">
+                            {%if day.daily_difference_litres > 0%}
+                            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">+{{day.daily_difference_litres|intcomma}} L (Build-up)</span>
+                            {%elif day.daily_difference_litres < 0%}
+                            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">{{day.daily_difference_litres|intcomma}} L (Drawdown)</span>
+                            {%else%}
+                            <span class="text-slate-400">0.00 L</span>
+                            {%endif%}
+                        </td>
+                        <td class="px-4 py-2.5 w-44">
+                            <div class="space-y-1">
+                                <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width: {{day.collected_bar_pct}}%;"></div></div>
+                                <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-blue-500" style="width: {{day.loaded_bar_pct}}%;"></div></div>
+                            </div>
+                        </td>
+                        <td class="px-4 py-2.5 text-right font-mono font-extrabold text-slate-900">{{day.running_expected_stock_litres|intcomma}} L</td>
+                        <td class="px-4 py-2.5 text-right font-mono {%if day.daily_transit_loss_litres > 0%}text-rose-600 font-bold{%else%}text-slate-400{%endif%}">
+                            {%if day.daily_transit_loss_litres > 0%}−{{day.daily_transit_loss_litres|intcomma}} L{%else%}0.00 L{%endif%}
+                        </td>
+                    </tr>
+                    {%endfor%}
+                </tbody>
+                <tfoot>
+                    <tr class="bg-slate-50 font-mono text-xs font-extrabold text-slate-900 border-t border-slate-200">
+                        <td class="px-4 py-3 font-sans">Whole-Period Totals</td>
+                        <td class="px-4 py-3 text-right text-emerald-700">+{{reconciliation.total_collected_litres|intcomma}} L</td>
+                        <td class="px-4 py-3 text-right text-blue-700">−{{reconciliation.total_loaded_litres|intcomma}} L</td>
+                        <td class="px-4 py-3 text-right">{%if reconciliation.net_collection_vs_loading_diff_litres > 0%}+{%endif%}{{reconciliation.net_collection_vs_loading_diff_litres|intcomma}} L</td>
+                        <td></td>
+                        <td class="px-4 py-3 text-right">{{reconciliation.expected_closing_stock_litres|intcomma}} L</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <!-- Transporter Route Cooler Manifest Check-In (Excess / Shortage Tracking) -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Transporter Route Cooler Manifest Check-In (Excess &amp; Shortage Audit)</h3>
+                <p class="text-xs text-slate-500">Compares farmer-weighed litres collected on each route against actual physical litres received into the cooler tank. Shortages are automatically deducted from transporter commissions.</p>
+            </div>
+            <div class="text-xs font-mono">
+                <span class="text-emerald-700 font-bold">Excess: +{{total_trn_excess|intcomma}} L</span> ·
+                <span class="text-rose-600 font-bold">Shortage: −{{total_trn_shortage|intcomma}} L (UGX {{total_trn_shortage_ugx|floatformat:0|intcomma}})</span>
+            </div>
+        </div>
+
+        {%if can_record_manifest and selected_period.is_editable%}
+        <form method="post" action="{%url 'inventory:transporter_delivery_create'%}"
+              hx-post="{%url 'inventory:transporter_delivery_create'%}"
+              hx-target="#reconciliation-section" hx-swap="outerHTML"
+              class="p-5 bg-slate-50/40 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end text-xs">
+            {%csrf_token%}
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Delivery Date *</label>
+                <input type="date" name="delivery_date" value="{{today_iso}}" required class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Shift *</label>
+                <select name="shift" class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold">
+                    <option value="MORNING">Morning</option>
+                    <option value="EVENING">Evening</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Transporter *</label>
+                <select name="transporter" required class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold">
+                    {%for trn in transporters%}
+                    <option value="{{trn.pk}}">{{trn.transporter_code}} — {{trn.full_name}}</option>
+                    {%endfor%}
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Farmer Weighed (L) <span class="text-slate-400">(Auto)</span></label>
+                <input type="number" step="0.01" min="0" name="farmer_collected_litres" placeholder="Auto from ledger" class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Cooler Received (L) *</label>
+                <input type="number" step="0.01" min="0" name="cooler_received_litres" required placeholder="Physical dip L" class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold">
+            </div>
+            <div>
+                <button type="submit" class="w-full rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] text-white px-3 py-2 text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                    + Log Route Check-In
+                </button>
+            </div>
+        </form>
+        {%endif%}
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Manifest #</th>
+                        <th class="px-4 py-3">Date &amp; Shift</th>
+                        <th class="px-4 py-3">Transporter / Route</th>
+                        <th class="px-4 py-3 text-right">Farmer Weighed (L)</th>
+                        <th class="px-4 py-3 text-right">Cooler Received (L)</th>
+                        <th class="px-4 py-3 text-right">Excess / Shortage</th>
+                        <th class="px-4 py-3 text-right">Shortage Penalty (UGX)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {%for td in transporter_deliveries%}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-2.5 font-mono font-bold text-slate-700">{{td.manifest_no}}</td>
+                        <td class="px-4 py-2.5 font-mono text-slate-600">{{td.delivery_date|date:"Y-m-d"}} · {{td.get_shift_display}}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-800">{{td.transporter.full_name}} <span class="font-mono text-[10px] text-slate-400">({{td.transporter.transporter_code}})</span></td>
+                        <td class="px-4 py-2.5 text-right font-mono text-slate-700">{{td.farmer_collected_litres|intcomma}} L</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold text-slate-900">{{td.cooler_received_litres|intcomma}} L</td>
+                        <td class="px-4 py-2.5 text-right font-mono font-extrabold">
+                            {%if td.variance_litres > 0%}
+                            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">+{{td.variance_litres|intcomma}} L (Excess)</span>
+                            {%elif td.variance_litres < 0%}
+                            <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700">{{td.variance_litres|intcomma}} L (Shortage)</span>
+                            {%else%}
+                            <span class="text-slate-400">0.00 L (Matched)</span>
+                            {%endif%}
+                        </td>
+                        <td class="px-4 py-2.5 text-right font-mono font-bold {%if td.shortage_value_ugx > 0%}text-rose-600{%else%}text-slate-400{%endif%}">
+                            UGX {{td.shortage_value_ugx|floatformat:0|intcomma}}
+                        </td>
+                    </tr>
+                    {%empty%}
+                    <tr>
+                        <td colspan="7" class="px-4 py-6 text-center text-slate-400">No transporter cooler check-in manifests recorded in this period yet.</td>
+                    </tr>
+                    {%endfor%}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {%else%}
+    <div class="bg-white rounded-xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">
+        No 15-Day Settlement Period configured yet. Open a settlement window on the Dashboard first.
+    </div>
+    {%endif%}
+</div>

@@ -1,0 +1,13 @@
+{% if messages %}
+<div class="space-y-2">
+    {% for message in messages %}
+    <div class="flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xs {% if message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800{% elif message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-slate-50 border-slate-200 text-slate-700{% endif %}"
+         role="alert">
+        <span class="mt-0.5 text-base leading-none">{% if message.tags == 'error' %}⚠️{% elif message.tags == 'warning' %}⚡{% elif message.tags == 'success' %}✅{% else %}ℹ️{% endif %}</span>
+        <span class="flex-1">{{ message }}</span>
+        <button type="button" onclick="this.parentElement.remove()" class="text-current opacity-60 hover:opacity-100 font-bold" aria-label="Dismiss">×</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+

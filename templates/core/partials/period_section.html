@@ -1,0 +1,336 @@
+{% load humanize %}
+<div id="settlement-period-section" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <!-- Section Header with Smart Auto-Fill & Collapsible Form Toggle -->
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70">
+        <div class="flex items-center gap-3">
+            <div
+                class="h-9 w-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">15-Day Settlement &amp; Accounting Periods</h3>
+                <p class="text-xs text-slate-500">
+                    Bi-monthly windows governing cooler stock reconciliation (<code
+                        class="font-mono">OPEN → RECONCILING → LOCKED → SETTLED</code>).
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            {% if can_manage_periods %}
+            <button type="button" onclick="autoFillNextSettlementPeriod()"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold px-3.5 py-2 transition">
+                <span>⚡ Auto-Fill Next 15-Day Window</span>
+            </button>
+            <button type="button" onclick="document.getElementById('period-form-drawer').classList.toggle('hidden')"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 shadow-sm transition">
+                <span>+ Open 15-Day Period</span>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="p-6 space-y-6">
+        {% if is_oob %}{% include "core/partials/messages.html" %}{% endif %}
+
+        {% if can_manage_periods %}
+        <!-- Collapsible HTMX Form Drawer: Create Settlement Period -->
+        {% if period_drawer_open %}
+        <div id="period-form-drawer">
+            {% else %}
+            <div id="period-form-drawer" class="hidden">
+                {% endif %}
+                <form hx-post="{% url 'core:period_create' %}" hx-target="#settlement-period-section"
+                    hx-swap="outerHTML" action="{% url 'core:period_create' %}" method="post"
+                    class="bg-slate-50/90 rounded-2xl p-5 border border-slate-200/90 space-y-4">
+                    {% csrf_token %}
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                                Open New 15-Day Settlement Period
+                            </h4>
+                            <span
+                                class="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                Suggested: {{ suggested_next_period.name }} (Carry-over: {{ suggested_next_period.opening_cooler_stock_litres }} L)
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="autoFillNextSettlementPeriod()"
+                                class="text-xs font-bold text-blue-700 hover:text-blue-900 underline">
+                                ⚡ Fill Suggested Values
+                            </button>
+                            <button type="button"
+                                onclick="document.getElementById('period-form-drawer').classList.add('hidden')"
+                                class="text-xs font-semibold text-slate-400 hover:text-slate-700">
+                                Close ✕
+                            </button>
+                        </div>
+                    </div>
+
+                    {% if period_form.non_field_errors %}
+                    <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-700 space-y-1">
+                        {% for err in period_form.non_field_errors %}
+                        <p>• {{ err }}</p>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div class="lg:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Period Name *</label>
+                            {{ period_form.name }}
+                            {% if period_form.name.errors %}
+                            <p class="text-xs text-rose-600 mt-1">{{ period_form.name.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date *</label>
+                            {{ period_form.start_date }}
+                            {% if period_form.start_date.errors %}
+                            <p class="text-xs text-rose-600 mt-1">{{ period_form.start_date.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">End Date *</label>
+                            {{ period_form.end_date }}
+                            {% if period_form.end_date.errors %}
+                            <p class="text-xs text-rose-600 mt-1">{{ period_form.end_date.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Opening Cooler Stock
+                                (L)</label>
+                            {{ period_form.opening_cooler_stock_litres }}
+                            {% if period_form.opening_cooler_stock_litres.errors %}
+                            <p class="text-xs text-rose-600 mt-1">{{ period_form.opening_cooler_stock_litres.errors.0 }}
+                            </p>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Closing Cooler Stock
+                                    (L)</label>
+                                {{ period_form.closing_cooler_stock_litres }}
+                                {% if period_form.closing_cooler_stock_litres.errors %}
+                                <p class="text-xs text-rose-600 mt-1">{{ period_form.closing_cooler_stock_litres.errors.0 }}</p>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Status</label>
+                                {{ period_form.status }}
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit"
+                                class="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 shadow-sm transition">
+                                Create Settlement Period
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <script>
+                function autoFillNextSettlementPeriod() {
+                    var drawer = document.getElementById('period-form-drawer');
+                    if (drawer) {
+                        drawer.classList.remove('hidden');
+                    }
+                    var nameField = document.querySelector('#settlement-period-section [name="name"]');
+                    var startField = document.querySelector('#settlement-period-section [name="start_date"]');
+                    var endField = document.querySelector('#settlement-period-section [name="end_date"]');
+                    var openStockField = document.querySelector('#settlement-period-section [name="opening_cooler_stock_litres"]');
+                    if (nameField) nameField.value = "{{ suggested_next_period.name|escapejs }}";
+                    if (startField) startField.value = "{{ suggested_next_period.start_date|escapejs }}";
+                    if (endField) endField.value = "{{ suggested_next_period.end_date|escapejs }}";
+                    if (openStockField) openStockField.value = "{{ suggested_next_period.opening_cooler_stock_litres|escapejs }}";
+                    if (nameField) nameField.focus();
+                }
+            </script>
+            {% endif %}
+
+            <!-- Settlement Periods Table with Bidirectional Transitions & Cooler Variance -->
+            <div class="erp-table-container rounded-xl border border-slate-200/80">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                            <th class="px-4 py-3">Period Name</th>
+                            <th class="px-4 py-3">Date Window</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3">Opening Stock (L)</th>
+                            <th class="px-4 py-3">Closing Dipstick &amp; Net Change</th>
+                            <th class="px-4 py-3">Editable / Audit</th>
+                            {% if can_manage_periods %}
+                            <th class="px-4 py-3 text-right">Workflow Transition</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        {% for period in periods %}
+                        <tr class="hover:bg-blue-50/30 transition">
+                            <td class="px-4 py-3.5 font-bold text-slate-900">
+                                {{ period.name }}
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs text-slate-600">
+                                {{ period.start_date|date:"Y-m-d" }} → {{ period.end_date|date:"Y-m-d" }}
+                                <span class="text-slate-400">({{ period.duration_days }}d)</span>
+                            </td>
+                            <td class="px-4 py-3.5">
+                                {% if period.status == 'OPEN' %}
+                                <span
+                                    class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    OPEN
+                                </span>
+                                {% elif period.status == 'RECONCILING' %}
+                                <span
+                                    class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                    RECONCILING
+                                </span>
+                                {% elif period.status == 'LOCKED' %}
+                                <span
+                                    class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-800 border border-slate-300">
+                                    LOCKED
+                                </span>
+                                {% else %}
+                                <span
+                                    class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                                    SETTLED
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs font-semibold text-slate-700">
+                                {{ period.opening_cooler_stock_litres|intcomma }} L
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs">
+                                {% if period.closing_cooler_stock_litres is not None %}
+                                <div class="font-bold text-slate-900">{{ period.closing_cooler_stock_litres|intcomma }}
+                                    L</div>
+                                {% if period.stock_delta is not None %}
+                                {% if period.stock_delta >= 0 %}
+                                <div class="text-[11px] font-semibold text-emerald-700">+{{ period.stock_delta|floatformat:2 }} L vs open</div>
+                                {% else %}
+                                <div class="text-[11px] font-semibold text-amber-700">{{ period.stock_delta|floatformat:2 }} L vs open</div>
+                                {% endif %}
+                                {% endif %}
+                                {% else %}
+                                <span class="font-sans text-slate-400">Pending Dipstick Audit</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3.5 text-xs">
+                                {% if period.is_editable %}
+                                <span class="text-emerald-700 font-bold">Editable</span>
+                                {% else %}
+                                <div class="text-rose-600 font-bold">Locked</div>
+                                {% if period.locked_by %}
+                                <div class="text-[11px] text-slate-400">by {{ period.locked_by.username }}</div>
+                                {% endif %}
+                                {% endif %}
+                            </td>
+                            {% if can_manage_periods %}
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    {% if period.status == 'OPEN' %}
+                                    <form hx-post="{% url 'core:period_transition' period.pk %}"
+                                        hx-target="#settlement-period-section" hx-swap="outerHTML"
+                                        action="{% url 'core:period_transition' period.pk %}" method="post"
+                                        class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="target_status" value="RECONCILING">
+                                        <button type="submit"
+                                            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-800 border border-amber-300 hover:bg-amber-500/25 transition">
+                                            Start Reconciling →
+                                        </button>
+                                    </form>
+                                    {% elif period.status == 'RECONCILING' %}
+                                    <!-- Forward Transition: Lock Period with Closing Stock & Confirmation -->
+                                    <form hx-post="{% url 'core:period_transition' period.pk %}"
+                                        hx-target="#settlement-period-section" hx-swap="outerHTML"
+                                        hx-confirm="Lock settlement period '{{ period.name }}' with the entered closing cooler dipstick reading?"
+                                        action="{% url 'core:period_transition' period.pk %}" method="post"
+                                        class="inline-flex items-center gap-1.5">
+                                        {% csrf_token %}
+                                        <input type="number" step="0.01" min="0" name="closing_cooler_stock_litres"
+                                            value="{{ period.closing_cooler_stock_litres|default_if_none:'' }}"
+                                            placeholder="Closing L *" required
+                                            class="w-28 font-mono rounded-lg border border-slate-300 px-2.5 py-1 text-xs">
+                                        <input type="hidden" name="target_status" value="LOCKED">
+                                        <button type="submit"
+                                            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">
+                                            Lock Period 🔒
+                                        </button>
+                                    </form>
+                                    <!-- Rollback Transition: Reopen to OPEN -->
+                                    <form hx-post="{% url 'core:period_transition' period.pk %}"
+                                        hx-target="#settlement-period-section" hx-swap="outerHTML"
+                                        action="{% url 'core:period_transition' period.pk %}" method="post"
+                                        class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="target_status" value="OPEN">
+                                        <button type="submit" title="Return period to Open intake status"
+                                            class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                                            ↩ Reopen Intake
+                                        </button>
+                                    </form>
+                                    {% elif period.status == 'LOCKED' %}
+                                    <!-- Forward Transition: Mark Settled with Confirmation -->
+                                    <form hx-post="{% url 'core:period_transition' period.pk %}"
+                                        hx-target="#settlement-period-section" hx-swap="outerHTML"
+                                        hx-confirm="Mark period '{{ period.name }}' as SETTLED (Paid Out)? This finalizes the period."
+                                        action="{% url 'core:period_transition' period.pk %}" method="post"
+                                        class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="target_status" value="SETTLED">
+                                        <button type="submit"
+                                            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition">
+                                            Mark Settled ✓
+                                        </button>
+                                    </form>
+                                    <!-- Rollback Transition: Return to RECONCILING -->
+                                    <form hx-post="{% url 'core:period_transition' period.pk %}"
+                                        hx-target="#settlement-period-section" hx-swap="outerHTML"
+                                        hx-confirm="Unlock '{{ period.name }}' and return it to RECONCILING status for audit adjustment?"
+                                        action="{% url 'core:period_transition' period.pk %}" method="post"
+                                        class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="target_status" value="RECONCILING">
+                                        <button type="submit"
+                                            class="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+                                            🔓 Unlock to Audit
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <span
+                                        class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
+                                        ✓ Finalized &amp; Settled
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">
+                                No settlement periods created yet.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% if is_oob %}
+    {% include "core/partials/kpi_cards.html" %}
+    {% endif %}

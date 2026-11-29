@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}
+{{ farmer.farmer_code }} — {{ farmer.full_name }} | Farmer Passbook
+{% endblock %}
+
+{% block page_heading %}
+Farmer Profile &amp; Passbook Card — {{ farmer.farmer_code }}
+{% endblock %}
+
+{% block content %}
+<!-- Top Action Bar (Hidden when printing) -->
+<div class="no-print flex flex-wrap items-center justify-between gap-4">
+    <a href="{% url 'partners:farmer_list' %}"
+        class="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition">
+        ← Back to Farmers Directory
+    </a>
+    <button type="button" onclick="window.print()"
+        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 shadow-sm transition">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+        <span>Print Farmer ID / Passbook Header</span>
+    </button>
+</div>
+
+<!-- Printable Farmer ID / Passbook Header Card -->
+<div class="print-card bg-white rounded-2xl border-2 border-slate-900 shadow-sm overflow-hidden">
+    <div class="bg-slate-900 text-white px-6 py-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+            <div
+                class="h-12 w-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400">
+                <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 14.5c.5 1.5 2 2.5 4 2" />
+                </svg>
+            </div>
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+                    Dairy ERP — Official Supplier Passbook &amp; Statement Header
+                </p>
+                <h3 class="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight">{{ farmer.full_name }}</h3>
+                <p class="text-xs text-slate-300 mt-1">
+                    Village: <strong>{{ farmer.location_village }}</strong> · Registered: <span class="font-mono">{{ farmer.registered_on|date:"Y-m-d" }}</span>
+                </p>
+            </div>
+        </div>
+        <div class="bg-emerald-500 text-slate-950 px-5 py-3 rounded-xl text-center shadow-inner">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider">Supplier ID Code</div>
+            <div class="font-mono text-2xl font-black tracking-wider">{{ farmer.farmer_code }}</div>
+        </div>
+    </div>
+
+    <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="space-y-2.5 border-b md:border-b-0 md:border-r border-slate-200 pb-4 md:pb-0 md:pr-6">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Contact &amp; Verification</p>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Primary Phone:</span>
+                <span class="font-mono font-bold text-slate-900">{{ farmer.phone_number }}</span>
+            </div>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Alt / Next of Kin:</span>
+                <span class="font-semibold text-slate-800">{{ farmer.alt_contact_info|default:"—" }}</span>
+            </div>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Account Status:</span>
+                <span class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold
+                    {% if farmer.status == 'ACTIVE' %}bg-emerald-100 text-emerald-800 border border-emerald-200
+                    {% elif farmer.status == 'SUSPENDED' %}bg-amber-100 text-amber-800 border border-amber-200
+                    {% else %}bg-slate-200 text-slate-700 border border-slate-300{% endif %}">
+                    {{ farmer.status }}
+                </span>
+            </div>
+        </div>
+
+        <div class="space-y-2.5 border-b md:border-b-0 md:border-r border-slate-200 pb-4 md:pb-0 md:pr-6">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Logistics &amp; Collection Route
+            </p>
+            {% if farmer.default_transporter %}
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Transporter:</span>
+                <span class="font-bold text-slate-900">{{ farmer.default_transporter.full_name }}</span>
+            </div>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Transporter Code:</span>
+                <span class="font-mono font-bold text-emerald-700">{{ farmer.default_transporter.transporter_code }}</span>
+            </div>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Route / Zone:</span>
+                <span class="font-semibold text-slate-800">{{ farmer.default_transporter.route_or_zone|default:"—" }}</span>
+            </div>
+            {% else %}
+            <div class="rounded-xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-800 leading-relaxed">
+                <strong>Self-Delivering Farmer:</strong> Delivers milk directly to the collection centre cooler without
+                a third-party transporter.
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="space-y-2.5">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-slate-400">15-Day Settlement Payout</p>
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Payment Mode:</span>
+                <span class="font-bold text-slate-900">{{ farmer.get_payment_preference_display }}</span>
+            </div>
+            {% if farmer.payment_preference == 'MOBILE_MONEY' %}
+            <div class="text-sm flex items-center justify-between">
+                <span class="text-slate-500">Mobile Money No:</span>
+                <span class="font-mono font-bold text-emerald-700">{{ farmer.mobile_money_number }}</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Ledger Summary Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-emerald-500 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Current Period Milk Intake</p>
+        <p class="mt-2 font-mono text-2xl font-extrabold text-slate-900">{{period_litres|default:"0.00"|intcomma}} <span
+                class="font-sans text-sm font-medium text-slate-500">Litres</span></p>
+        <p class="mt-2 text-xs text-slate-400">{%if active_period%}{{active_period.name}}{%else%}Updated from daily milk
+            collections{%endif%}</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-amber-500 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Outstanding Cash Advances</p>
+        <p
+            class="mt-2 font-mono text-2xl font-extrabold {%if outstanding_advance_balance > 0%}text-[#ff6b2b]{%else%}text-slate-900{%endif%}">
+            UGX {{outstanding_advance_balance|default:"0.00"|floatformat:2|intcomma}}</p>
+        <p class="mt-2 text-xs text-slate-400">Live balance across farmer advances</p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-blue-600 p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Period Gross Milk Earnings</p>
+        <p class="mt-2 font-mono text-2xl font-extrabold text-slate-900">UGX
+            {{period_gross_ugx|default:"0.00"|intcomma}}</p>
+        <p class="mt-2 text-xs text-slate-400">Gross milk value before advances</p>
+    </div>
+</div>
+
+<!-- Farmer Recent Milk Deliveries Table -->
+<div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h3 class="text-base font-extrabold text-slate-900">Recent Milk Deliveries</h3>
+            <p class="text-xs text-slate-500">
+                {%if active_period%}Deliveries recorded in {{active_period.name}}{%else%}All recorded
+                deliveries{%endif%}
+            </p>
+        </div>
+        <a href="{%url 'inventory:collection_list'%}?q={{farmer.farmer_code}}"
+            class="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b2b] hover:bg-[#e85a1b] text-white text-xs font-bold px-3.5 py-2 shadow-sm transition">
+            + Record Delivery
+        </a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead>
+                <tr class="bg-slate-50 text-left font-bold uppercase tracking-wider text-slate-500">
+                    <th class="px-4 py-3">Receipt No</th>
+                    <th class="px-4 py-3">Date</th>
+                    <th class="px-4 py-3">Shift</th>
+                    <th class="px-4 py-3">Litres</th>
+                    <th class="px-4 py-3">Rate Snapshot</th>
+                    <th class="px-4 py-3">Gross Amount</th>
+                    <th class="px-4 py-3">Transporter</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {%for col in recent_collections%}
+                <tr class="hover:bg-slate-50/80">
+                    <td class="px-4 py-3 font-mono font-bold text-slate-700">{{col.collection_no}}</td>
+                    <td class="px-4 py-3 font-mono text-slate-600">{{col.collection_date|date:"Y-m-d"}}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-700">{{col.get_shift_display}}</td>
+                    <td class="px-4 py-3 font-mono font-bold text-emerald-700">{{col.litres_collected|intcomma}} L</td>
+                    <td class="px-4 py-3 font-mono text-slate-600">UGX {{col.unit_price_snapshot|intcomma}}/L</td>
+                    <td class="px-4 py-3 font-mono font-bold text-slate-900">UGX {{col.gross_amount|intcomma}}</td>
+                    <td class="px-4 py-3 text-slate-600">{%if col.transporter%}{{col.transporter.transporter_code}} —
+                        {{col.transporter.full_name}}{%else%}Direct (Self){%endif%}</td>
+                </tr>
+                {%empty%}
+                <tr>
+                    <td colspan="7" class="px-4 py-8 text-center text-slate-400">
+                        No milk deliveries recorded for this farmer in the current period yet.
+                    </td>
+                </tr>
+                {%endfor%}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Farmer Recent Advances & 15-Day Settlement History -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Recent Advances</h3>
+                <p class="text-xs text-slate-500">Advance principal, recovered deductions &amp; remaining balance</p>
+            </div>
+            <a href="{%url 'finance:advance_list'%}?q={{farmer.farmer_code}}"
+                class="no-print text-xs font-bold text-[#ff6b2b] hover:underline">Manage →</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead>
+                    <tr class="bg-slate-50 text-left font-bold uppercase tracking-wider text-slate-500">
+                        <th class="px-4 py-3">Advance #</th>
+                        <th class="px-4 py-3">Date</th>
+                        <th class="px-4 py-3 text-right">Principal</th>
+                        <th class="px-4 py-3 text-right">Outstanding</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {%for adv in recent_advances%}
+                    <tr>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{adv.advance_no}}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600">{{adv.issue_date|date:"Y-m-d"}}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-800">UGX
+                            {{adv.principal_amount|floatformat:0|intcomma}}</td>
+                        <td
+                            class="px-4 py-3 text-right font-mono font-bold {%if adv.outstanding_balance > 0%}text-[#ff6b2b]{%else%}text-slate-400{%endif%}">
+                            UGX {{adv.outstanding_balance|floatformat:0|intcomma}}</td>
+                        <td class="px-4 py-3 text-center font-semibold">{{adv.get_status_display}}</td>
+                    </tr>
+                    {%empty%}
+                    <tr>
+                        <td colspan="5" class="px-4 py-6 text-center text-slate-400">No advances recorded for this
+                            farmer.</td>
+                    </tr>
+                    {%endfor%}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">15-Day Settlement History</h3>
+                <p class="text-xs text-slate-500">Gross milk earnings, advance deductions &amp; payout status</p>
+            </div>
+            <a href="{%url 'finance:settlement_list'%}"
+                class="no-print text-xs font-bold text-[#ff6b2b] hover:underline">All Settlements →</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead>
+                    <tr class="bg-slate-50 text-left font-bold uppercase tracking-wider text-slate-500">
+                        <th class="px-4 py-3">Settlement #</th>
+                        <th class="px-4 py-3">Period</th>
+                        <th class="px-4 py-3 text-right">Net Payable</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Payslip</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {%for stl in settlement_history%}
+                    <tr>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{stl.settlement_no}}</td>
+                        <td class="px-4 py-3 text-slate-600">{{stl.settlement_period.name}}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">UGX
+                            {{stl.net_payable|floatformat:0|intcomma}}</td>
+                        <td class="px-4 py-3 text-center font-semibold">{{stl.get_payment_status_display}}</td>
+                        <td class="px-4 py-3 text-right"><a href="{%url 'finance:settlement_payslip' stl.pk%}"
+                                target="_blank" class="text-[#ff6b2b] font-bold hover:underline">Print</a></td>
+                    </tr>
+                    {%empty%}
+                    <tr>
+                        <td colspan="5" class="px-4 py-6 text-center text-slate-400">No settlements generated for this
+                            farmer yet.</td>
+                    </tr>
+                    {%endfor%}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

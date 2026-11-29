@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Access Denied — DairyERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-[#f4f6fa] flex items-center justify-center p-6 font-sans">
+    <div class="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-[#0e1726] px-6 py-5 flex items-center gap-3">
+            <span class="h-9 w-9 rounded-full bg-[#ff6b2b] flex items-center justify-center text-white font-extrabold">!</span>
+            <div>
+                <p class="text-white font-extrabold">Access Denied (403)</p>
+                <p class="text-xs text-slate-400">DairyERP role-based access control</p>
+            </div>
+        </div>
+        <div class="p-6 space-y-4">
+            <p class="text-sm text-slate-600">
+                {% if exception %}{{ exception }}{% else %}Your account role does not have permission to perform this action.{% endif %}
+            </p>
+            <div class="flex gap-2">
+                <a href="/" class="inline-flex items-center rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white transition">Back to Dashboard</a>
+                <a href="javascript:history.back()" class="inline-flex items-center rounded-lg bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-700 transition">Go Back</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+

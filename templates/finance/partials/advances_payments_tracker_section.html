@@ -1,0 +1,203 @@
+{% load humanize %}
+<div id="advances-payments-tracker-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    <!-- Top KPI Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Milk Supplied &amp; Gross</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-slate-900">UGX {{ tot_gross|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ tot_litres|intcomma }} L from {{ tracker_rows|length }} farmer{{ tracker_rows|length|pluralize }}</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Advances Taken</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-indigo-700">UGX {{ tot_adv_taken|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Cumulative principal issued</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b2b]">Amount Chopped in Period</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-[#ff6b2b]">−UGX {{ tot_chopped|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Remaining Adv: <strong class="font-mono text-slate-800">UGX {{ tot_adv_rem|floatformat:0|intcomma }}</strong></p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-4 shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Net Paid Out</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-emerald-700">UGX {{ tot_paid|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Of UGX {{ tot_net|floatformat:0|intcomma }} Net Payable</p>
+        </div>
+
+        <div class="bg-[#0e1726] rounded-xl p-4 text-white shadow-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Balance Still Due</span>
+            <p class="mt-1.5 text-xl font-extrabold font-mono text-[#ff6b2b]">UGX {{ tot_balance|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-400">{% if selected_period %}{{ selected_period.name }}{% else %}Current Window{% endif %}</p>
+        </div>
+    </div>
+
+    <!-- Comprehensive Multi-Dimension Filter Bar -->
+    <div class="no-print bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-slate-900">Dedicated Advances, Chops &amp; Period Payments Explorer</h2>
+                <p class="text-xs text-slate-500">Filter farmers who took advances, had money chopped in the period, carry remaining balances, or have paid/unpaid settlements.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{% url 'finance:advances_payments_tracker_csv' %}?{{ request.GET.urlencode }}"
+                   class="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition">
+                    ⬇ Export Filtered CSV
+                </a>
+                <button type="button" onclick="window.print()"
+                        class="rounded-lg bg-[#0e1726] hover:bg-slate-800 text-white px-3.5 py-1.5 text-xs font-bold transition cursor-pointer">
+                    🖨 Print Report
+                </button>
+            </div>
+        </div>
+
+        <form method="get" action="{% url 'finance:advances_payments_tracker' %}"
+              hx-get="{% url 'finance:advances_payments_tracker' %}"
+              hx-target="#advances-payments-tracker-section" hx-swap="outerHTML"
+              hx-trigger="change, submit"
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 text-xs">
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">15-Day Period</label>
+                <select name="period" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-800">
+                    {% for p in all_periods %}
+                    <option value="{{ p.pk }}" {% if selected_period and p.pk == selected_period.pk %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Branch</label>
+                <select name="branch" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    <option value="ALL" {% if not selected_branch %}selected{% endif %}>All Branches</option>
+                    {% for b in all_branches %}
+                    <option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.branch_code }} — {{ b.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Advance Filter</label>
+                <select name="advance_filter" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    <option value="ALL" {% if advance_filter == 'ALL' %}selected{% endif %}>All Farmers</option>
+                    <option value="WITH_ADVANCE" {% if advance_filter == 'WITH_ADVANCE' %}selected{% endif %}>Farmers With Advances Only</option>
+                    <option value="CHOPPED_IN_PERIOD" {% if advance_filter == 'CHOPPED_IN_PERIOD' %}selected{% endif %}>Chopped (Deducted) in Period</option>
+                    <option value="REMAINING_ADVANCE" {% if advance_filter == 'REMAINING_ADVANCE' %}selected{% endif %}>With Remaining Advance Bal.</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Payment Status</label>
+                <select name="payment_status" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    <option value="ALL" {% if payment_status == 'ALL' %}selected{% endif %}>All Statuses</option>
+                    <option value="PAID" {% if payment_status == 'PAID' %}selected{% endif %}>Paid</option>
+                    <option value="PARTIALLY_PAID" {% if payment_status == 'PARTIALLY_PAID' %}selected{% endif %}>Partially Paid</option>
+                    <option value="UNPAID" {% if payment_status == 'UNPAID' %}selected{% endif %}>Unpaid</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Payment Method</label>
+                <select name="payment_method" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    <option value="ALL" {% if payment_method == 'ALL' %}selected{% endif %}>Cash &amp; Mobile Money</option>
+                    <option value="MOBILE_MONEY" {% if payment_method == 'MOBILE_MONEY' %}selected{% endif %}>Mobile Money Only</option>
+                    <option value="CASH" {% if payment_method == 'CASH' %}selected{% endif %}>Cash Only</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Route / Transporter</label>
+                <select name="transporter" class="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    <option value="" {% if not transporter_raw %}selected{% endif %}>All Routes</option>
+                    <option value="DIRECT" {% if transporter_raw == 'DIRECT' %}selected{% endif %}>Direct Delivery</option>
+                    {% for t in all_transporters %}
+                    <option value="{{ t.pk }}" {% if transporter_raw == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.transporter_code }} — {{ t.full_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Search (Code / Name / Phone)</label>
+                <input type="text" name="q" value="{{ search_q }}" placeholder="FRM-0001 or 0774..."
+                       class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#ff6b2b] focus:outline-none">
+            </div>
+        </form>
+    </div>
+
+    <!-- Explorer Results Table -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Farmer</th>
+                        <th class="px-4 py-3">Branch &amp; Village</th>
+                        <th class="px-4 py-3">10-Digit Phone</th>
+                        <th class="px-4 py-3 text-right">Litres (L)</th>
+                        <th class="px-4 py-3 text-right">Gross Milk</th>
+                        <th class="px-4 py-3 text-right">Total Advance</th>
+                        <th class="px-4 py-3 text-right">Chopped (Ded.)</th>
+                        <th class="px-4 py-3 text-right">Remaining Adv.</th>
+                        <th class="px-4 py-3 text-right">Net Payable</th>
+                        <th class="px-4 py-3 text-right">Amount Paid</th>
+                        <th class="px-4 py-3 text-right">Balance Due</th>
+                        <th class="px-4 py-3 text-center">Status / Ref</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for r in tracker_rows %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3">
+                            <a href="{% url 'partners:farmer_detail' r.farmer.pk %}" class="font-bold text-slate-900 hover:text-[#ff6b2b]">{{ r.farmer.full_name }}</a>
+                            <span class="block text-[10px] font-mono text-slate-400">{{ r.farmer.farmer_code }} · {{ r.farmer.get_payment_preference_display }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">
+                            <span class="font-semibold text-slate-800">{{ r.farmer.location_village }}</span>
+                            <span class="block text-[10px] font-mono text-slate-400">{% if r.farmer.branch %}{{ r.farmer.branch.branch_code }}{% else %}Main{% endif %}</span>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-slate-700">{{ r.farmer.phone_number }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ r.litres|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-800">{{ r.gross_earnings|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-indigo-700">{{ r.total_advance_taken|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-[#ff6b2b]">{% if r.chopped_in_period > 0 %}−{{ r.chopped_in_period|floatformat:0|intcomma }}{% else %}0{% endif %}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold {% if r.remaining_advance_balance > 0 %}text-amber-700{% else %}text-slate-400{% endif %}">{{ r.remaining_advance_balance|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">{{ r.net_payable|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">{{ r.amount_paid|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold {% if r.balance_due > 0 %}text-rose-600{% else %}text-slate-400{% endif %}">{{ r.balance_due|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-center">
+                            {% if r.payment_status == 'PAID' %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Paid</span>
+                            {% elif r.payment_status == 'PARTIALLY_PAID' %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">Partial</span>
+                            {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Unpaid</span>
+                            {% endif %}
+                            {% if r.payment_ref %}<span class="block text-[9px] font-mono text-slate-400 mt-0.5">{{ r.payment_ref }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="12" class="px-4 py-10 text-center text-slate-400">No farmers match the selected advance &amp; payment filter criteria.</td></tr>
+                    {% endfor %}
+                </tbody>
+                {% if tracker_rows %}
+                <tfoot>
+                    <tr class="bg-slate-50 font-mono text-xs font-extrabold text-slate-900 border-t border-slate-200">
+                        <td colspan="3" class="px-4 py-3 font-sans">Filtered Totals ({{ tracker_rows|length }} Farmers)</td>
+                        <td class="px-4 py-3 text-right">{{ tot_litres|intcomma }} L</td>
+                        <td class="px-4 py-3 text-right">{{ tot_gross|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right text-indigo-700">{{ tot_adv_taken|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right text-[#ff6b2b]">−{{ tot_chopped|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right text-amber-700">{{ tot_adv_rem|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right">{{ tot_net|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right text-emerald-700">{{ tot_paid|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right text-rose-600">{{ tot_balance|floatformat:0|intcomma }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+</div>

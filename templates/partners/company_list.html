@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Receiving Companies — Dairy Management System{% endblock %}
+
+{% block page_heading %}
+Bulk Milk Buyers &amp; Receiving Processors
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
+    <div class="flex items-center gap-2">
+        <a href="{% url 'partners:farmer_list' %}"
+           class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition">
+            Dairy Farmers (FRM)
+        </a>
+        <a href="{% url 'partners:transporter_list' %}"
+           class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition">
+            Milk Transporters (TRN)
+        </a>
+        <a href="{% url 'partners:company_list' %}"
+           class="px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white shadow-sm">
+            Receiving Companies / Processors (BUY)
+        </a>
+    </div>
+</div>
+
+{% include "partners/partials/company_section.html" %}
+{% endblock %}

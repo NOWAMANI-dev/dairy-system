@@ -1,0 +1,283 @@
+<div id="farmer-management-section" class="space-y-6">
+    <!-- Top Executive KPI Bar -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
+            class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-slate-900 p-5 shadow-sm flex items-start justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Registered Farmers</p>
+                <p class="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-slate-900">{{ total_farmers_count }}
+                </p>
+            </div>
+            <div class="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </div>
+        </div>
+
+        <div
+            class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-emerald-500 p-5 shadow-sm flex items-start justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Active Suppliers</p>
+                <p class="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-emerald-700">{{ active_farmers_count }}</p>
+            </div>
+            <div
+                class="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+        </div>
+
+        <div
+            class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-amber-500 p-5 shadow-sm flex items-start justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Transporter-Assigned</p>
+                <p class="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-slate-900">{{ transporter_assigned_count }}</p>
+            </div>
+            <div
+                class="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1" />
+                </svg>
+            </div>
+        </div>
+
+        <div
+            class="bg-white rounded-2xl border border-slate-200/90 border-t-4 border-t-blue-600 p-5 shadow-sm flex items-start justify-between">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-blue-600">Self-Delivering</p>
+                <p class="mt-2 font-mono text-2xl sm:text-3xl font-extrabold text-blue-700">{{ self_delivering_count }}
+                </p>
+            </div>
+            <div
+                class="h-10 w-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    {% include "core/partials/messages.html" %}
+
+    {% if can_manage_farmers %}
+    <!-- HTMX Register / Edit Farmer Form -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">
+                    {% if editing_farmer %}
+                    Edit Farmer — <span class="font-mono text-emerald-700">{{ editing_farmer.farmer_code }}</span> ({{ editing_farmer.full_name }})
+                    {% else %}
+                    Register New Dairy Farmer
+                    {% endif %}
+                </h3>
+                <p class="text-xs text-slate-500">
+                    Sequential <code class="font-mono text-emerald-700 font-semibold">FRM-XXXX</code> code is assigned
+                    automatically upon registration.
+                </p>
+            </div>
+            {% if editing_farmer %}
+            <a href="{% url 'partners:farmer_list' %}"
+                class="text-xs font-bold text-slate-500 hover:text-slate-800 underline">
+                Cancel Edit
+            </a>
+            {% endif %}
+        </div>
+
+        <form {% if editing_farmer %} hx-post="{% url 'partners:farmer_update' editing_farmer.pk %}"
+            action="{% url 'partners:farmer_update' editing_farmer.pk %}" {% else %}
+            hx-post="{% url 'partners:farmer_create' %}" action="{% url 'partners:farmer_create' %}" {% endif %}
+            hx-target="#farmer-management-section" hx-swap="outerHTML" method="post" class="p-6 space-y-4">
+            {% csrf_token %}
+
+            {% if farmer_form.non_field_errors %}
+            <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-700 space-y-1">
+                {% for err in farmer_form.non_field_errors %}
+                <p>• {{ err }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                    {{ farmer_form.full_name }}
+                    {% if farmer_form.full_name.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.full_name.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                    {{ farmer_form.phone_number }}
+                    {% if farmer_form.phone_number.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.phone_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Village / Location *</label>
+                    {{ farmer_form.location_village }}
+                    {% if farmer_form.location_village.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.location_village.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Default Transporter</label>
+                    {{ farmer_form.default_transporter }}
+                    {% if farmer_form.default_transporter.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.default_transporter.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Distance Commission Tier</label>
+                    {{ farmer_form.route_tier }}
+                    {% if farmer_form.route_tier.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.route_tier.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Collection Branch</label>
+                    {{ farmer_form.branch }}
+                    {% if farmer_form.branch.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.branch.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Preference *</label>
+                    {{ farmer_form.payment_preference }}
+                    {% if farmer_form.payment_preference.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.payment_preference.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile Money Number</label>
+                    {{ farmer_form.mobile_money_number }}
+                    {% if farmer_form.mobile_money_number.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.mobile_money_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Next of Kin / Alt Contact</label>
+                    {{ farmer_form.alt_contact_info }}
+                    {% if farmer_form.alt_contact_info.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ farmer_form.alt_contact_info.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                        {{ farmer_form.status }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Registered On</label>
+                        {{ farmer_form.registered_on }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button type="submit"
+                    class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-5 py-2.5 shadow-sm transition">
+                    {% if editing_farmer %}Save Farmer Changes{% else %}Register Farmer{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Farmers Directory & Live HTMX Search -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div
+            class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Farmers Directory</h3>
+                <p class="text-xs text-slate-500">
+                    Instant live search by <code class="font-mono font-semibold text-slate-700">FRM-XXXX</code> code,
+                    name, phone, or village.
+                </p>
+            </div>
+
+            <!-- Live HTMX Search & Filter Bar -->
+            <form hx-get="{% url 'partners:farmer_list' %}" hx-target="#farmer-table-body"
+                hx-trigger="keyup changed delay:200ms from:#farmer-search-input, change from:.farmer-filter-select"
+                class="flex flex-wrap items-center gap-2">
+                <div class="relative">
+                    <input id="farmer-search-input" type="text" name="q" value="{{ q }}"
+                        placeholder="Search code, name, phone, village..."
+                        class="w-64 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                </div>
+
+                <select name="status"
+                    class="farmer-filter-select rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none">
+                    <option value="">All Statuses</option>
+                    <option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>Active</option>
+                    <option value="SUSPENDED" {% if status_filter == 'SUSPENDED' %}selected{% endif %}>Suspended</option>
+                    <option value="INACTIVE" {% if status_filter == 'INACTIVE' %}selected{% endif %}>Inactive</option>
+                </select>
+
+                <select name="transporter"
+                    class="farmer-filter-select rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-emerald-600 focus:outline-none">
+                    <option value="">All Delivery Modes</option>
+                    <option value="SELF" {% if transporter_filter == 'SELF' %}selected{% endif %}>Self-Delivery Only
+                    </option>
+                    {% for trn in all_transporters %}
+                    <option value="{{ trn.pk }}" {% if transporter_filter == trn.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ trn.transporter_code }} — {{ trn.full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+        <div class="erp-table-container">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <th class="px-4 py-3">Farmer Code</th>
+                        <th class="px-4 py-3">Full Name</th>
+                        <th class="px-4 py-3">Phone</th>
+                        <th class="px-4 py-3">Village</th>
+                        <th class="px-4 py-3">Default Transporter</th>
+                        <th class="px-4 py-3">Payment Pref</th>
+                        <th class="px-4 py-3">Status</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="farmer-table-body" class="divide-y divide-slate-100 bg-white">
+                    {% include "partners/partials/farmer_table_rows.html" %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

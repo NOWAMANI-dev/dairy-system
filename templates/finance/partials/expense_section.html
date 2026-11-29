@@ -1,0 +1,221 @@
+{% load humanize %}
+<div id="expense-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Period Expenses</span>
+                <span class="px-2 py-0.5 rounded-md bg-orange-50 text-[#ff6b2b] text-[10px] font-bold">{{ kpi_period_count }} Item{{ kpi_period_count|pluralize }}</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span
+                    class="text-sm font-semibold text-slate-400">UGX</span> {{ kpi_period_expenses|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{% if active_period %}{{ active_period.name }}{% else %}Current
+                15-day window{% endif %}</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">All-Time Expenses</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">{{ kpi_all_time_count }} Total</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span
+                    class="text-sm font-semibold text-slate-400">UGX</span> {{ kpi_all_time_expenses|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Cumulative centre operating costs</p>
+        </div>
+
+        <div class="bg-[#0e1726] rounded-xl p-5 text-white shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Top Expense Category</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold">Highest Cost</span>
+            </div>
+            <p class="mt-2 text-base font-extrabold text-[#ff6b2b] truncate">{{ kpi_top_category_label }}</p>
+            <p class="mt-1 text-[11px] font-mono text-slate-300">UGX {{ kpi_top_category_amount|floatformat:0|intcomma }}</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs flex flex-col justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Actions</span>
+            {% if can_manage_finance %}
+            <button type="button" onclick="document.getElementById('record-expense-modal').classList.remove('hidden')"
+                class="mt-3 w-full inline-flex items-center justify-center rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                + Record Operational Expense
+            </button>
+            {% else %}
+            <p class="mt-3 text-xs text-slate-500">Read-only. Only Managers or Accountants can record expenses.</p>
+            {% endif %}
+            <a href="{% url 'reports:pnl_report' %}"
+                class="mt-2 text-center text-[11px] font-bold text-[#ff6b2b] hover:underline">View 15-Day P&amp;L
+                Statement →</a>
+        </div>
+    </div>
+
+    <!-- Filters & Expenses Ledger -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Centre Operational Expenses Ledger</h3>
+                <p class="text-xs text-slate-400">{{ expense_count }} record{{ expense_count|pluralize }} matching
+                    filter · Total UGX {{ filtered_total|floatformat:0|intcomma }}</p>
+            </div>
+
+            <form method="get" action="{% url 'finance:expense_list' %}" hx-get="{% url 'finance:expense_list' %}"
+                hx-target="#expense-section" hx-swap="outerHTML" hx-trigger="change, submit"
+                class="flex flex-wrap items-center gap-2">
+                <select name="period"
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="ALL" {% if period_filter_raw == 'ALL' %}selected{% endif %}>All Periods</option>
+                    {% for p in all_periods %}
+                    <option value="{{ p.pk }}" {% if selected_period and p.pk == selected_period.pk %}selected{% endif %}>
+                        {{ p.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="category"
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="">All Categories</option>
+                    {% for value, label in category_choices %}
+                    <option value="{{ value }}" {% if category_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="q" value="{{ search_q }}" placeholder="Search EXP-# or description..."
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                <input type="date" name="date_from" value="{{ date_from }}" title="From date"
+                    class="font-mono rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                <input type="date" name="date_to" value="{{ date_to }}" title="To date"
+                    class="font-mono rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                {% if search_q or category_filter or date_from or date_to or period_filter_raw == 'ALL' %}
+                <a href="{% url 'finance:expense_list' %}"
+                    class="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 text-xs font-semibold transition">Reset</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr
+                        class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Expense #</th>
+                        <th class="px-4 py-3">Date</th>
+                        <th class="px-4 py-3">Category</th>
+                        <th class="px-4 py-3">Description</th>
+                        <th class="px-4 py-3">15-Day Period</th>
+                        <th class="px-4 py-3">Method / Ref</th>
+                        <th class="px-4 py-3 text-right">Amount (UGX)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for exp in expenses %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{ exp.expense_no }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600">{{ exp.expense_date|date:"Y-m-d" }}</td>
+                        <td class="px-4 py-3">
+                            <span
+                                class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-800">{{ exp.get_category_display }}</span>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-800">{{ exp.description }}</td>
+                        <td class="px-4 py-3 text-slate-500">{% if exp.settlement_period %}{{ exp.settlement_period.name }}{% else %}—{% endif %}</td>
+                        <td class="px-4 py-3 text-slate-600">
+                            {{ exp.get_payment_method_display }}
+                            {% if exp.reference_no %}<span class="block text-[10px] font-mono text-slate-400">{{ exp.reference_no }}</span>{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold text-rose-700">{{ exp.amount|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-4 py-10 text-center text-slate-400">No operational expenses match the
+                            current filter.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if expenses %}
+                <tfoot>
+                    <tr class="bg-slate-50 font-mono text-xs font-extrabold text-slate-900">
+                        <td colspan="6" class="px-4 py-3 font-sans">Filtered Total</td>
+                        <td class="px-4 py-3 text-right text-rose-700">UGX {{ filtered_total|floatformat:0|intcomma }}
+                        </td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+
+    {% if can_manage_finance %}
+    <!-- Record Operational Expense Modal -->
+    <div id="record-expense-modal"
+        class="{% if not open_expense_modal %}hidden {% endif %}fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Record Centre Operational Expense</h3>
+                    <p class="text-[11px] text-slate-400">Automatically linked to the 15-day period covering the expense
+                        date for P&amp;L deduction.</p>
+                </div>
+                <button type="button" onclick="document.getElementById('record-expense-modal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form method="post" action="{% url 'finance:expense_create' %}" hx-post="{% url 'finance:expense_create' %}"
+                hx-target="#expense-section" hx-swap="outerHTML" class="p-6 space-y-4">
+                {% csrf_token %}
+                {% if expense_form.non_field_errors %}
+                <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-semibold">
+                    {% for err in expense_form.non_field_errors %}<div>• {{ err }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Expense
+                            Date *</label>
+                        {{ expense_form.expense_date }}
+                        {% if expense_form.expense_date.errors %}<p class="mt-1 text-xs text-rose-600">{{ expense_form.expense_date.errors.0 }}</p>{% endif %}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Category
+                            *</label>
+                        {{ expense_form.category }}
+                        {% if expense_form.category.errors %}<p class="mt-1 text-xs text-rose-600">{{ expense_form.category.errors.0 }}</p>{% endif %}
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Description
+                        *</label>
+                    {{ expense_form.description }}
+                    {% if expense_form.description.errors %}<p class="mt-1 text-xs text-rose-600">{{ expense_form.description.errors.0 }}</p>{% endif %}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Amount
+                            (UGX) *</label>
+                        {{ expense_form.amount }}
+                        {% if expense_form.amount.errors %}<p class="mt-1 text-xs text-rose-600">{{ expense_form.amount.errors.0 }}</p>{% endif %}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payment
+                            Method *</label>
+                        {{ expense_form.payment_method }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">15-Day
+                            Period (Optional)</label>
+                        {{ expense_form.settlement_period }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Receipt
+                            / Reference No.</label>
+                        {{ expense_form.reference_no }}
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button"
+                        onclick="document.getElementById('record-expense-modal').classList.add('hidden')"
+                        class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit"
+                        class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Save
+                        Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>

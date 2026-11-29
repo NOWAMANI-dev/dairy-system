@@ -1,0 +1,25 @@
+{% load humanize %}
+{% if lookup_error %}
+<div class="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+    <span class="font-bold">No Price Resolved:</span> {{ lookup_error }}
+</div>
+{% elif lookup_result %}
+<div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-950 space-y-1.5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <span class="font-semibold text-emerald-800">Rate on <span class="font-mono">{{ lookup_date }}</span>:</span>
+            <span class="font-mono font-extrabold text-sm text-emerald-900 ml-1">UGX {{ lookup_result.price_per_litre|intcomma }} / L</span>
+        </div>
+        <span
+            class="text-[10px] text-emerald-800 bg-emerald-100/90 border border-emerald-200 px-2 py-0.5 rounded font-mono">
+            {{ lookup_result.effective_from|date:"Y-m-d" }} → {% if lookup_result.effective_to %}{{ lookup_result.effective_to|date:"Y-m-d" }}{% else %}Open{% endif %}
+        </span>
+    </div>
+    {% if calculated_payout is not None %}
+    <div class="pt-1.5 border-t border-emerald-200/70 flex items-center justify-between text-xs">
+        <span class="text-emerald-800 font-medium">Payout for <strong class="font-mono">{{ sample_litres|floatformat:1 }} L</strong>:</span>
+        <span class="font-mono font-black text-emerald-950 text-sm">UGX {{ calculated_payout|intcomma }}</span>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

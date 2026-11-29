@@ -1,0 +1,325 @@
+{% load humanize %}
+<div id="transporter-management-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    {% if can_manage_transporters %}
+    <!-- HTMX Create / Edit Transporter Form -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">
+                    {% if editing_transporter %}
+                    Edit Transporter — <span class="font-mono text-emerald-700">{{ editing_transporter.transporter_code }}</span> ({{ editing_transporter.full_name }})
+                    {% else %}
+                    Register New Milk Transporter
+                    {% endif %}
+                </h3>
+                <p class="text-xs text-slate-500">
+                    Sequential <code class="font-mono text-emerald-700 font-semibold">TRN-XXXX</code> code and per-litre
+                    commission rate for 15-day transporter settlements.
+                </p>
+            </div>
+            {% if editing_transporter %}
+            <a href="{% url 'partners:transporter_list' %}"
+                class="text-xs font-bold text-slate-500 hover:text-slate-800 underline">
+                Cancel Edit
+            </a>
+            {% endif %}
+        </div>
+
+        <form {% if editing_transporter %} hx-post="{% url 'partners:transporter_update' editing_transporter.pk %}"
+            action="{% url 'partners:transporter_update' editing_transporter.pk %}" {% else %}
+            hx-post="{% url 'partners:transporter_create' %}" action="{% url 'partners:transporter_create' %}" {% endif %} hx-target="#transporter-management-section" hx-swap="outerHTML" method="post" class="p-6 space-y-4">
+            {% csrf_token %}
+
+            {% if transporter_form.non_field_errors %}
+            <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-700 space-y-1">
+                {% for err in transporter_form.non_field_errors %}
+                <p>• {{ err }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                    {{ transporter_form.full_name }}
+                    {% if transporter_form.full_name.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.full_name.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                    {{ transporter_form.phone_number }}
+                    {% if transporter_form.phone_number.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.phone_number.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Vehicle / Bike Reg No</label>
+                    {{ transporter_form.vehicle_reg_no }}
+                    {% if transporter_form.vehicle_reg_no.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.vehicle_reg_no.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Route or Collection Zone</label>
+                    {{ transporter_form.route_or_zone }}
+                    {% if transporter_form.route_or_zone.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.route_or_zone.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Route Distance (km)</label>
+                    {{ transporter_form.distance_km }}
+                    {% if transporter_form.distance_km.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.distance_km.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Commission per Litre (UGX) *</label>
+                    {{ transporter_form.commission_per_litre }}
+                    {% if transporter_form.commission_per_litre.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.commission_per_litre.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Branch</label>
+                    {{ transporter_form.branch }}
+                    {% if transporter_form.branch.errors %}
+                    <p class="text-xs text-rose-600 mt-1">{{ transporter_form.branch.errors.0 }}</p>
+                    {% endif %}
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 items-center pt-5">
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                        {{ transporter_form.is_active }}
+                        <span>Active Transporter</span>
+                    </label>
+                    <div>
+                        {{ transporter_form.registered_on }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button type="submit"
+                    class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-5 py-2.5 shadow-sm transition">
+                    {% if editing_transporter %}Update Transporter{% else %}Save Transporter{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Transporters Table & Farmer Assignment -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+            <h3 class="text-base font-extrabold text-slate-900">Registered Milk Transporters</h3>
+            <p class="text-xs text-slate-500">
+                Manage routes, commission rates (UGX/L), and assigned dairy farmers.
+            </p>
+        </div>
+
+        <div class="erp-table-container">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                        <th class="px-4 py-3">Code</th>
+                        <th class="px-4 py-3">Transporter Name</th>
+                        <th class="px-4 py-3">Route / Vehicle</th>
+                        <th class="px-4 py-3">Commission / L</th>
+                        <th class="px-4 py-3">Assigned Farmers</th>
+                        <th class="px-4 py-3">Status</th>
+                        {% if can_manage_transporters %}
+                        <th class="px-4 py-3 text-right">Assign Farmer / Edit</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for trn in transporters %}
+                    <tr class="hover:bg-emerald-50/30 transition align-top">
+                        <td class="px-4 py-3.5 font-mono tabular-nums text-xs font-bold text-emerald-700">
+                            <span class="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5">
+                                {{ trn.transporter_code }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <div class="font-bold text-slate-900">{{ trn.full_name }}</div>
+                            <div class="font-mono text-xs text-slate-500 mt-0.5">{{ trn.phone_number }}</div>
+                        </td>
+                        <td class="px-4 py-3.5 text-xs">
+                            <div class="font-semibold text-slate-800">{{ trn.route_or_zone|default:"—" }}{% if trn.distance_km %} <span class="font-mono text-slate-500">({{ trn.distance_km }} km)</span>{% endif %}</div>
+                            {% if trn.branch %}
+                            <span class="inline-block mt-0.5 font-mono text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">{{ trn.branch.branch_code }}</span>
+                            {% endif %}
+                            {% if trn.vehicle_reg_no %}
+                            <span
+                                class="inline-block mt-1 font-mono text-[11px] font-semibold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                                {{ trn.vehicle_reg_no }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3.5 font-mono tabular-nums font-bold text-slate-900">
+                            UGX {{ trn.commission_per_litre|intcomma }}/L
+                        </td>
+                        <td class="px-4 py-3.5 text-xs">
+                            <span
+                                class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                                {{ trn.farmer_count }} farmer{{ trn.farmer_count|pluralize }}
+                            </span>
+                            {% if trn.assigned_farmers.all %}
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                {% for f in trn.assigned_farmers.all %}
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] text-emerald-800">
+                                    <span class="font-mono font-bold">{{ f.farmer_code }}</span>
+                                    <span>{{ f.full_name }}</span>
+                                    {% if can_manage_transporters %}
+                                    <form hx-post="{% url 'partners:transporter_assign_farmer' trn.pk %}"
+                                        hx-target="#transporter-management-section" hx-swap="outerHTML" method="post"
+                                        class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="farmer_id" value="{{ f.pk }}">
+                                        <input type="hidden" name="action" value="unassign">
+                                        <button type="submit" title="Unassign farmer"
+                                            class="text-rose-600 hover:text-rose-800 font-bold ml-0.5">×</button>
+                                    </form>
+                                    {% endif %}
+                                </span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3.5">
+                            {% if trn.is_active %}
+                            <span
+                                class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                Active
+                            </span>
+                            {% else %}
+                            <span
+                                class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700 border border-slate-300">
+                                Inactive
+                            </span>
+                            {% endif %}
+                        </td>
+                        {% if can_manage_transporters %}
+                        <td class="px-4 py-3.5 text-right space-y-2">
+                            <div>
+                                <button type="button" hx-get="{% url 'partners:transporter_edit' trn.pk %}"
+                                    hx-target="#transporter-management-section" hx-swap="outerHTML"
+                                    class="text-xs font-bold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition">
+                                    Edit
+                                </button>
+                            </div>
+                            {% if trn.is_active %}
+                            <form hx-post="{% url 'partners:transporter_assign_farmer' trn.pk %}"
+                                hx-target="#transporter-management-section" hx-swap="outerHTML" method="post"
+                                class="flex items-center justify-end gap-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="assign">
+                                <select name="farmer_id"
+                                    class="rounded-lg border border-slate-300 px-2 py-1 text-xs max-w-[160px]">
+                                    <option value="">+ Assign Farmer...</option>
+                                    {% for f in all_farmers %}
+                                    {% if f.status == 'ACTIVE' and f.default_transporter_id != trn.pk %}
+                                    <option value="{{ f.pk }}">{{ f.farmer_code }} — {{ f.full_name }}</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                                <button type="submit"
+                                    class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+                                    Add
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">
+                            No transporters registered yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Distance-Based Route Commission Tiers (RTE-XXXX) -->
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+            <h3 class="text-base font-extrabold text-slate-900">Distance-Based Route Commission Tiers</h3>
+            <p class="text-xs text-slate-500">
+                Configure different commission rates per litre according to collection route distance (km). Farmers assigned to a tier automatically snapshot that tier's commission rate on every delivery.
+            </p>
+        </div>
+
+        {% if can_manage_transporters %}
+        <form hx-post="{% url 'partners:route_tier_create' %}" action="{% url 'partners:route_tier_create' %}"
+              hx-target="#transporter-management-section" hx-swap="outerHTML" method="post"
+              class="p-5 bg-slate-50/40 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end text-xs">
+            {% csrf_token %}
+            <div class="sm:col-span-2">
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Route / Zone Tier Name *</label>
+                {{ route_tier_form.route_name }}
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Distance (km) *</label>
+                {{ route_tier_form.distance_km }}
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Commission (UGX/L) *</label>
+                {{ route_tier_form.commission_per_litre }}
+            </div>
+            <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Transporter</label>
+                {{ route_tier_form.transporter }}
+            </div>
+            <div>
+                <button type="submit" class="w-full rounded-xl bg-[#0e1726] hover:bg-slate-800 text-white font-bold px-3 py-2.5 text-xs transition cursor-pointer">
+                    + Add Distance Tier
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead>
+                    <tr class="bg-slate-50 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th class="px-4 py-3">Tier Code</th>
+                        <th class="px-4 py-3">Route / Distance Zone</th>
+                        <th class="px-4 py-3 text-right">Distance (km)</th>
+                        <th class="px-4 py-3 text-right">Commission Rate</th>
+                        <th class="px-4 py-3">Dedicated Transporter</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for tier in route_tiers %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono font-bold text-emerald-700">{{ tier.tier_code }}</td>
+                        <td class="px-4 py-3 font-bold text-slate-900">{{ tier.route_name }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700">{{ tier.distance_km }} km</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">UGX {{ tier.commission_per_litre|floatformat:0|intcomma }}/L</td>
+                        <td class="px-4 py-3 text-slate-600">{% if tier.transporter %}{{ tier.transporter.transporter_code }} — {{ tier.transporter.full_name }}{% else %}Any Transporter{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-6 text-center text-slate-400">No distance-based route tiers configured yet. Add one above to vary commissions by distance.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

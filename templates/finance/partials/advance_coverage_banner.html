@@ -1,0 +1,55 @@
+{% load humanize %}
+<div id="farmer-advance-coverage-banner">
+    {% if selected_farmer %}
+    <div class="rounded-xl border {% if has_open_advance or zero_milk_delivered %}border-amber-200 bg-amber-50/70{% else %}border-emerald-200 bg-emerald-50/60{% endif %} p-3.5 text-xs space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <span class="font-extrabold text-slate-900">{{ selected_farmer.full_name }}</span>
+                <span class="font-mono text-[11px] text-slate-500">({{ selected_farmer.farmer_code }} · {{ selected_farmer.get_payment_preference_display }})</span>
+            </div>
+            {% if has_open_advance %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800">⚠ {{ open_advance_count }} Open Advance{{ open_advance_count|pluralize }}</span>
+            {% elif zero_milk_delivered %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-800">⚠ 0 L Delivered in Period</span>
+            {% else %}
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800">✓ Clear Credit Standing</span>
+            {% endif %}
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-1 border-t border-slate-200/70">
+            <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Period Milk Accrued</span>
+                <span class="font-mono font-extrabold text-slate-900">UGX {{ period_gross|floatformat:0|intcomma }}</span>
+                <span class="block font-mono text-[10px] text-slate-500">{{ period_litres|intcomma }} L delivered</span>
+            </div>
+            <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Open Advance Bal.</span>
+                <span class="font-mono font-extrabold {% if has_open_advance %}text-[#ff6b2b]{% else %}text-slate-600{% endif %}">UGX {{ open_advance_balance|floatformat:0|intcomma }}</span>
+                <span class="block text-[10px] text-slate-500">{{ open_advance_count }} unrecovered</span>
+            </div>
+            <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Net Unencumbered</span>
+                <span class="font-mono font-extrabold text-emerald-700">UGX {{ net_unencumbered_earnings|floatformat:0|intcomma }}</span>
+                <span class="block text-[10px] text-slate-500">Available milk cover</span>
+            </div>
+        </div>
+
+        {% if has_open_advance or zero_milk_delivered %}
+        <p class="text-[11px] font-semibold {% if zero_milk_delivered %}text-rose-700{% else %}text-amber-800{% endif %}">
+            {% if zero_milk_delivered and has_open_advance %}
+            Warning: Farmer has 0 L delivered in the current 15-day period and already owes UGX {{ open_advance_balance|floatformat:0|intcomma }}.
+            {% elif zero_milk_delivered %}
+            Warning: Farmer has 0 L delivered so far in the current 15-day period.
+            {% else %}
+            Note: Farmer already carries UGX {{ open_advance_balance|floatformat:0|intcomma }} in unrecovered advance balance.
+            {% endif %}
+        </p>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-3 py-2 text-[11px] text-slate-400">
+        Select a farmer above to inspect their current 15-day milk deliveries, open advance balance, and net unencumbered coverage.
+    </div>
+    {% endif %}
+</div>
+

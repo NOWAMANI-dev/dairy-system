@@ -1,0 +1,149 @@
+{% load humanize %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payslip {{ settlement.settlement_no }} — {{ farmer.full_name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+        @media print {
+            @page { size: A4; margin: 12mm; }
+            .no-print { display: none !important; }
+            body { background: #fff !important; }
+            .sheet { box-shadow: none !important; border: none !important; margin: 0 !important; max-width: 100% !important; }
+            tr { page-break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="bg-[#f4f6fa] text-slate-800 py-8 px-4">
+    <div class="no-print max-w-3xl mx-auto mb-4 flex items-center justify-between">
+        <a href="{% url 'finance:settlement_list' %}?period={{ period.pk }}" class="text-xs font-bold text-slate-500 hover:text-slate-800">← Back to Settlements Register</a>
+        <button onclick="window.print()" class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm">🖨 Print Payslip</button>
+    </div>
+
+    <div class="sheet max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Header -->
+        <div class="bg-[#0e1726] text-white px-8 py-6 flex items-start justify-between">
+            <div>
+                <p class="text-xl font-extrabold tracking-tight">DairyERP<span class="text-[#ff6b2b]">.</span></p>
+                <p class="text-[11px] text-slate-400">Milk Collection Centre · Farmer Settlement Statement</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-400 uppercase tracking-wider font-bold">Payslip</p>
+                <p class="font-mono text-lg font-extrabold text-[#ff6b2b]">{{ settlement.settlement_no }}</p>
+                <p class="text-[11px] text-slate-400">{{ period.name }}</p>
+            </div>
+        </div>
+
+        <!-- Farmer & Period Details -->
+        <div class="px-8 py-5 grid grid-cols-2 gap-6 border-b border-slate-100 text-sm">
+            <div class="space-y-1">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Farmer</p>
+                <p class="font-extrabold text-slate-900">{{ farmer.full_name }}</p>
+                <p class="font-mono text-xs text-slate-600">{{ farmer.farmer_code }} · {{ farmer.phone_number }}</p>
+                <p class="text-xs text-slate-600">Village: {{ farmer.location_village }}</p>
+                <p class="text-xs text-slate-600">Payment Preference: <strong>{{ farmer.get_payment_preference_display }}</strong>{% if farmer.payment_preference == 'MOBILE_MONEY' and farmer.mobile_money_number %} ({{ farmer.mobile_money_number }}){% endif %}</p>
+            </div>
+            <div class="space-y-1 text-right">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Settlement Window</p>
+                <p class="font-mono font-bold text-slate-900">{{ period.start_date|date:"d M Y" }} – {{ period.end_date|date:"d M Y" }}</p>
+                <p class="text-xs text-slate-600">Route: {% if farmer.default_transporter %}{{ farmer.default_transporter.full_name }}{% else %}Direct Delivery{% endif %}</p>
+                <p class="text-xs text-slate-600">Status:
+                    <strong class="{% if settlement.payment_status == 'PAID' %}text-emerald-700{% elif settlement.payment_status == 'PARTIALLY_PAID' %}text-amber-700{% else %}text-rose-700{% endif %}">{{ settlement.get_payment_status_display }}</strong>
+                </p>
+            </div>
+        </div>
+
+        <!-- Day-by-day collections -->
+        <div class="px-8 py-5">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Daily Milk Deliveries</p>
+            <table class="w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-3 py-2">Date</th>
+                        <th class="px-3 py-2">Shift</th>
+                        <th class="px-3 py-2">Receipt</th>
+                        <th class="px-3 py-2 text-right">Litres</th>
+                        <th class="px-3 py-2 text-right">Price / L</th>
+                        <th class="px-3 py-2 text-right">Gross (UGX)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for row in collection_rows %}
+                    {% if row.price_changed %}
+                    <tr><td colspan="6" class="px-3 py-1 text-[10px] font-bold text-amber-700 bg-amber-50">▲ Buying price changed to UGX {{ row.c.unit_price_snapshot|floatformat:0|intcomma }}/L from {{ row.c.collection_date|date:"d M" }}</td></tr>
+                    {% endif %}
+                    <tr>
+                        <td class="px-3 py-1.5 font-mono">{{ row.c.collection_date|date:"d M Y" }}</td>
+                        <td class="px-3 py-1.5">{{ row.c.get_shift_display }}</td>
+                        <td class="px-3 py-1.5 font-mono text-slate-400">{{ row.c.collection_no }}</td>
+                        <td class="px-3 py-1.5 text-right font-mono">{{ row.c.litres_collected|intcomma }}</td>
+                        <td class="px-3 py-1.5 text-right font-mono">{{ row.c.unit_price_snapshot|floatformat:0|intcomma }}</td>
+                        <td class="px-3 py-1.5 text-right font-mono font-bold">{{ row.c.gross_amount|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="px-3 py-6 text-center text-slate-400">No deliveries in this window.</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="border-t-2 border-slate-300 font-mono font-extrabold">
+                        <td colspan="3" class="px-3 py-2 font-sans">Total</td>
+                        <td class="px-3 py-2 text-right">{{ settlement.total_litres|intcomma }} L</td>
+                        <td></td>
+                        <td class="px-3 py-2 text-right">{{ settlement.gross_milk_earnings|floatformat:0|intcomma }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Summary Box -->
+        <div class="px-8 pb-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div class="space-y-3 text-xs">
+                {% if deductions %}
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Advance Deductions Applied</p>
+                    {% for d in deductions %}
+                    <div class="flex justify-between font-mono"><span>{{ d.advance.advance_no }} ({{ d.advance.issue_date|date:"d M" }})</span><span>UGX {{ d.amount_repaid|floatformat:0|intcomma }}</span></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% if payments %}
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Payments Made</p>
+                    {% for p in payments %}
+                    <div class="flex justify-between font-mono"><span>{{ p.payment_no }} · {{ p.payment_date|date:"d M" }} · {{ p.get_payment_method_display }}{% if p.transaction_reference %} ({{ p.transaction_reference }}){% endif %}</span><span>UGX {{ p.amount_paid|floatformat:0|intcomma }}</span></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="rounded-lg bg-orange-50 border border-orange-200 px-3 py-2">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#ff6b2b]">Advance Balance Carried Forward</p>
+                    <p class="font-mono text-base font-extrabold text-slate-900">UGX {{ remaining_advance_balance|floatformat:0|intcomma }}</p>
+                </div>
+            </div>
+
+            <div class="rounded-xl border-2 border-[#0e1726] overflow-hidden text-sm">
+                <div class="flex justify-between px-4 py-2"><span>Gross Milk Earnings</span><span class="font-mono font-bold">{{ settlement.gross_milk_earnings|floatformat:0|intcomma }}</span></div>
+                <div class="flex justify-between px-4 py-2 text-[#c2410c]"><span>Less: Advance Deduction</span><span class="font-mono">({{ settlement.advance_deducted|floatformat:0|intcomma }})</span></div>
+                {% if settlement.other_deductions > 0 %}
+                <div class="flex justify-between px-4 py-2 text-[#c2410c]"><span>Less: Other Deductions</span><span class="font-mono">({{ settlement.other_deductions|floatformat:0|intcomma }})</span></div>
+                {% endif %}
+                <div class="flex justify-between px-4 py-2 bg-slate-100 font-extrabold"><span>Net Amount Payable</span><span class="font-mono">{{ settlement.net_payable|floatformat:0|intcomma }}</span></div>
+                <div class="flex justify-between px-4 py-2 text-emerald-700"><span>Amount Paid</span><span class="font-mono">{{ settlement.amount_paid|floatformat:0|intcomma }}</span></div>
+                <div class="flex justify-between px-4 py-3 bg-[#0e1726] text-white font-extrabold"><span>Balance Due (UGX)</span><span class="font-mono text-[#ff6b2b]">{{ settlement.balance_payable|floatformat:0|intcomma }}</span></div>
+            </div>
+        </div>
+
+        <!-- Signatures -->
+        <div class="px-8 pb-8 grid grid-cols-2 gap-10 text-[11px] text-slate-500">
+            <div><div class="border-t border-slate-300 pt-1">Farmer's Signature / Thumbprint</div></div>
+            <div><div class="border-t border-slate-300 pt-1">Authorised By (Accountant / Manager)</div></div>
+        </div>
+        <div class="px-8 py-3 bg-slate-50 text-[10px] text-slate-400 flex justify-between">
+            <span>Generated {{ printed_at|date:"d M Y H:i" }}{% if settlement.generated_by %} · Prepared by {{ settlement.generated_by.username }}{% endif %}</span>
+            <span>Each delivery is priced at the buying rate effective on its collection date.</span>
+        </div>
+    </div>
+</body>
+</html>
+

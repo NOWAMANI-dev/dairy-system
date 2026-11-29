@@ -1,0 +1,66 @@
+{%load humanize%}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt {{collection.collection_no}} — {{farmer.full_name}}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: "JetBrains Mono", ui-monospace, monospace; }
+        @media print {
+            @page { size: 80mm auto; margin: 4mm; }
+            .no-print { display: none !important; }
+            body { background: #fff !important; padding: 0 !important; }
+            .receipt-box { border: none !important; box-shadow: none !important; width: 100% !important; max-width: 76mm !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 py-6 px-4">
+    <div class="no-print max-w-xs mx-auto mb-3 flex items-center justify-between text-xs font-sans">
+        <a href="{%url 'inventory:collection_list'%}" class="font-bold text-slate-600 hover:text-slate-900">← Collections</a>
+        <button onclick="window.print()" class="rounded bg-[#ff6b2b] px-3 py-1.5 font-bold text-white shadow-xs cursor-pointer">🖨 Print 80mm Receipt</button>
+    </div>
+
+    <div class="receipt-box max-w-xs mx-auto bg-white border border-slate-300 rounded-lg p-5 shadow-xs text-xs space-y-3">
+        <div class="text-center border-b border-dashed border-slate-300 pb-3">
+            <p class="text-sm font-extrabold tracking-tight">DAIRYERP COLLECTION CENTRE</p>
+            <p class="text-[10px] text-slate-500">OFFICIAL MILK WEIGH-IN VOUCHER</p>
+            <p class="mt-1 font-extrabold text-sm">{{collection.collection_no}}</p>
+        </div>
+
+        <div class="space-y-1 text-[11px] border-b border-dashed border-slate-300 pb-3">
+            <div class="flex justify-between"><span>Date:</span><strong>{{collection.collection_date|date:"Y-m-d"}}</strong></div>
+            <div class="flex justify-between"><span>Shift:</span><strong>{{collection.get_shift_display}}</strong></div>
+            <div class="flex justify-between"><span>Period:</span><span>{{period.name}}</span></div>
+            <div class="flex justify-between"><span>Supplier ID:</span><strong>{{farmer.farmer_code}}</strong></div>
+            <div class="flex justify-between"><span>Farmer:</span><strong>{{farmer.full_name}}</strong></div>
+            <div class="flex justify-between"><span>Village:</span><span>{{farmer.location_village}}</span></div>
+            <div class="flex justify-between"><span>Route:</span><span>{%if transporter%}{{transporter.transporter_code}} ({{transporter.full_name}}){%else%}Direct Delivery{%endif%}</span></div>
+            {%if transporter%}
+            <div class="flex justify-between"><span>Transporter Comm:</span><span>UGX {{collection.transporter_commission_rate|floatformat:0|intcomma}}/L (UGX {{collection.transporter_commission_amount|floatformat:0|intcomma}})</span></div>
+            {%endif%}
+        </div>
+
+        <div class="space-y-1 text-[11px] border-b border-dashed border-slate-300 pb-3">
+            <div class="flex justify-between text-xs"><span>Accepted Litres:</span><strong>{{collection.litres_collected|intcomma}} L</strong></div>
+            <div class="flex justify-between"><span>Rejected Litres:</span><span>{{collection.rejected_litres|intcomma}} L</span></div>
+            {%if collection.rejection_reason%}
+            <div class="flex justify-between"><span>Quality Note:</span><span>{{collection.rejection_reason}}</span></div>
+            {%endif%}
+            <div class="flex justify-between"><span>Lactometer:</span><span>{%if collection.lactometer_reading%}{{collection.lactometer_reading}} °L{%else%}—{%endif%}</span></div>
+            <div class="flex justify-between"><span>Buying Rate:</span><span>UGX {{collection.unit_price_snapshot|floatformat:0|intcomma}}/L</span></div>
+            <div class="flex justify-between text-sm font-extrabold pt-1 border-t border-slate-200">
+                <span>GROSS PAYABLE:</span>
+                <span>UGX {{collection.gross_amount|floatformat:0|intcomma}}</span>
+            </div>
+        </div>
+
+        <div class="text-[10px] text-slate-500 space-y-1 text-center">
+            <p>Recorded by: {{collection.recorded_by.username|default:"Clerk"}}</p>
+            <p>Printed: {{printed_at|date:"Y-m-d H:i"}}</p>
+            <p class="pt-1 font-semibold text-slate-700">Keep this slip for 15-day settlement verification.</p>
+        </div>
+    </div>
+</body>
+</html>
+

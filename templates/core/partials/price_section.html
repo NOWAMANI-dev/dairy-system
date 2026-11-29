@@ -1,0 +1,328 @@
+{%load humanize%}
+<div id="price-schedule-section" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <!-- Section Header with Period Price Coverage Badge & Collapsible Form Toggle -->
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4 bg-slate-50/70">
+        <div class="flex items-center gap-3">
+            <div
+                class="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div>
+                <h3 class="text-base font-extrabold text-slate-900">Effective-Date Milk Purchase Price Schedules</h3>
+                <p class="text-xs text-slate-500">
+                    Non-overlapping buying rates (UGX/Litre). Allows mid-period price changes without breaking 15-day
+                    settlements.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            {%if period_coverage.has_period%}
+            {%if period_coverage.is_fully_covered%}
+            <span
+                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                    stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>
+                    100% Period Price Coverage Verified
+                    ({{period_coverage.covered_days_count}}/{{period_coverage.total_days_count}}d)
+                </span>
+            </span>
+            {%else%}
+            <span
+                class="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900">
+                <span>
+                    ⚠️ {{period_coverage.uncovered_count}} Uncovered Day{{period_coverage.uncovered_count|pluralize}} in
+                    Active Period
+                </span>
+            </span>
+            {%endif%}
+            {%endif%}
+
+            {%if is_manager%}
+            <button type="button" onclick="document.getElementById('price-form-drawer').classList.toggle('hidden')"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 shadow-sm transition">
+                {%if editing_price%}
+                <span>Editing Schedule #{{editing_price.pk}}</span>
+                {%else%}
+                <span>+ Add Price Schedule</span>
+                {%endif%}
+            </button>
+            {%endif%}
+        </div>
+    </div>
+
+    <div class="p-6 space-y-6">
+        {%if is_oob%}
+        {%include "core/partials/messages.html"%}
+        {%endif%}
+
+        {%if period_coverage.has_period and not period_coverage.is_fully_covered%}
+        <div
+            class="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <strong class="font-bold">Price Coverage Gap Detected in {{period_coverage.period_name}}:</strong>
+                <span>The following dates do not have an active buying price schedule:</span>
+                <span class="font-mono font-bold ml-1">
+                    {%for d in period_coverage.uncovered_dates|slice:":5"%}
+                    {{d|date:"Y-m-d"}}
+                    {%if not forloop.last%}, {%endif%}
+                    {%endfor%}
+                    {%if period_coverage.uncovered_count > 5%}
+                    (+{{period_coverage.uncovered_count|add:"-5"}} more)
+                    {%endif%}
+                </span>
+            </div>
+        </div>
+        {%endif%}
+
+        {%if is_manager%}
+        <!-- Collapsible HTMX Form Drawer: Add or Close Out / Update Price Schedule (Manager Only) -->
+        {%if price_drawer_open%}
+        <div id="price-form-drawer">
+            {%else%}
+            <div id="price-form-drawer" class="hidden">
+                {%endif%}
+                {%if editing_price%}
+                <form hx-post="{%url 'core:price_update' editing_price.pk%}"
+                    action="{%url 'core:price_update' editing_price.pk%}" hx-target="#price-schedule-section"
+                    hx-swap="outerHTML" method="post"
+                    class="bg-slate-50/90 rounded-2xl p-5 border border-slate-200/90 space-y-4">
+                    {%else%}
+                    <form hx-post="{%url 'core:price_create'%}" action="{%url 'core:price_create'%}"
+                        hx-target="#price-schedule-section" hx-swap="outerHTML" method="post"
+                        class="bg-slate-50/90 rounded-2xl p-5 border border-slate-200/90 space-y-4">
+                        {%endif%}
+                        {%csrf_token%}
+
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                                {%if editing_price%}
+                                Update / Close Out Price Schedule (#{{editing_price.pk}})
+                                {%else%}
+                                Add New Purchase Price Schedule (Manager Only)
+                                {%endif%}
+                            </h4>
+                            <div class="flex items-center gap-3">
+                                {%if editing_price%}
+                                <a href="{%url 'core:dashboard'%}"
+                                    class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline">
+                                    Cancel Edit
+                                </a>
+                                {%else%}
+                                <button type="button"
+                                    onclick="document.getElementById('price-form-drawer').classList.add('hidden')"
+                                    class="text-xs font-semibold text-slate-400 hover:text-slate-700">
+                                    Close ✕
+                                </button>
+                                {%endif%}
+                            </div>
+                        </div>
+
+                        {%if price_form.non_field_errors%}
+                        <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-700 space-y-1">
+                            {%for err in price_form.non_field_errors%}
+                            <p>• {{err}}</p>
+                            {%endfor%}
+                        </div>
+                        {%endif%}
+
+                        <div class="flex flex-wrap items-center gap-1.5 pb-1">
+                            <span class="text-[11px] font-bold text-slate-500 mr-1">Quick Range:</span>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_price_presets.whole_period_from}}', '{{global_price_presets.whole_period_to}}', 'Whole 15-day period buying rate')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 transition">
+                                {{global_price_presets.whole_period_label}}
+                            </button>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_price_presets.r1_10_from}}', '{{global_price_presets.r1_10_to}}', 'Buying rate for 1st to 10th')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                                1st – 10th
+                            </button>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_price_presets.r11_15_from}}', '{{global_price_presets.r11_15_to}}', 'Buying rate for 11th to 15th')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                                11th – 15th
+                            </button>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_price_presets.r16_25_from}}', '{{global_price_presets.r16_25_to}}', 'Buying rate for 16th to 25th')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                                16th – 25th
+                            </button>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_price_presets.r26_end_from}}', '{{global_price_presets.r26_end_to}}', 'Buying rate for 26th to End of Month')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                                26th – End
+                            </button>
+                            <button type="button"
+                                onclick="setSectionPriceDates('{{global_today|date:'Y-m-d'}}', '', 'Open-ended buying rate')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-200 text-slate-500 border border-slate-200 transition">
+                                Open-Ended
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">From Date (Start)
+                                    *</label>
+                                {{price_form.effective_from}}
+                                {%if price_form.effective_from.errors%}
+                                <p class="text-xs text-rose-600 mt-1">{{price_form.effective_from.errors.0}}</p>
+                                {%endif%}
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">To Date (End of Range /
+                                    Blank = Open)</label>
+                                {{price_form.effective_to}}
+                                {%if price_form.effective_to.errors%}
+                                <p class="text-xs text-rose-600 mt-1">{{price_form.effective_to.errors.0}}</p>
+                                {%endif%}
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Price per Litre (UGX)
+                                    *</label>
+                                {{price_form.price_per_litre}}
+                                {%if price_form.price_per_litre.errors%}
+                                <p class="text-xs text-rose-600 mt-1">{{price_form.price_per_litre.errors.0}}</p>
+                                {%endif%}
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Reason</label>
+                                {{price_form.notes}}
+                                {%if price_form.notes.errors%}
+                                <p class="text-xs text-rose-600 mt-1">{{price_form.notes.errors.0}}</p>
+                                {%endif%}
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+                            {%if not editing_price%}
+                            <label
+                                class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+                                <input type="checkbox" name="auto_close_previous" checked
+                                    class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span>Auto-close currently open schedule on the day before new start date</span>
+                            </label>
+                            {%else%}
+                            <span></span>
+                            {%endif%}
+
+                            <button type="submit"
+                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 shadow-sm transition">
+                                {%if editing_price%}
+                                <span>Update Price Schedule</span>
+                                {%else%}
+                                <span>Save Price Schedule</span>
+                                {%endif%}
+                            </button>
+                        </div>
+                    </form>
+            </div>
+            {%else%}
+            <div class="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600">
+                Viewing in read-only mode ({{user_role}}). Only users with the <strong>Manager</strong> role can add or
+                modify milk purchase price schedules.
+            </div>
+            {%endif%}
+
+            <!-- Price Schedule Table with Delta Trend Pills -->
+            <div class="erp-table-container rounded-xl border border-slate-200/80">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                            <th class="px-4 py-3">Effective From</th>
+                            <th class="px-4 py-3">Effective To</th>
+                            <th class="px-4 py-3">Buying Price (UGX/L)</th>
+                            <th class="px-4 py-3">Rate Delta</th>
+                            <th class="px-4 py-3">Notes</th>
+                            <th class="px-4 py-3">Created By</th>
+                            {%if is_manager%}
+                            <th class="px-4 py-3 text-right">Actions</th>
+                            {%endif%}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        {%for item in schedules%}
+                        <tr class="hover:bg-emerald-50/40 transition">
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs font-semibold text-slate-900">
+                                {{item.effective_from|date:"Y-m-d"}}
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs">
+                                {%if item.effective_to%}
+                                <span class="text-slate-600">{{item.effective_to|date:"Y-m-d"}}</span>
+                                {%else%}
+                                <span
+                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-sans text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                                    Active / Open-Ended
+                                </span>
+                                {%endif%}
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums font-bold text-slate-900">
+                                UGX {{item.price_per_litre|intcomma}}
+                            </td>
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-xs">
+                                {%if item.delta_direction == 'up'%}
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                                    ▲ +UGX {{item.delta_ugx|floatformat:0|intcomma}}
+                                    (+{{item.delta_pct|floatformat:1}}%)
+                                </span>
+                                {%elif item.delta_direction == 'down'%}
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                                    ▼ UGX {{item.delta_ugx|floatformat:0|intcomma}}
+                                    ({{item.delta_pct|floatformat:1}}%)
+                                </span>
+                                {%elif item.delta_direction == 'flat'%}
+                                <span
+                                    class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                                    Unchanged (0.0%)
+                                </span>
+                                {%else%}
+                                <span
+                                    class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 font-sans text-[11px] font-semibold text-slate-500">
+                                    Initial Baseline
+                                </span>
+                                {%endif%}
+                            </td>
+                            <td class="px-4 py-3.5 text-xs text-slate-600">
+                                {{item.notes|default:"—"}}
+                            </td>
+                            <td class="px-4 py-3.5 text-xs text-slate-500 font-medium">
+                                {{item.created_by.username|default:"System"}}
+                            </td>
+                            {%if is_manager%}
+                            <td class="px-4 py-3.5 text-right">
+                                <button type="button" hx-get="{%url 'core:price_edit' item.pk%}"
+                                    hx-target="#price-schedule-section" hx-swap="outerHTML"
+                                    class="text-xs font-bold text-emerald-700 hover:text-emerald-900 px-3 py-1.5 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition">
+                                    Edit / Close Out
+                                </button>
+                            </td>
+                            {%endif%}
+                        </tr>
+                        {%empty%}
+                        <tr>
+                            <td colspan="7" class="px-4 py-10 text-center text-sm text-slate-400">
+                                No purchase price schedules configured yet.
+                            </td>
+                        </tr>
+                        {%endfor%}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {%if is_oob%}
+    {%include "core/partials/kpi_cards.html"%}
+    {%endif%}

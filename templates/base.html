@@ -1,0 +1,933 @@
+{%load static humanize%}
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#f4f6fa]">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        {%block title%}DairyERP — Enterprise Milk Collection &amp; Settlement{%endblock%}
+    </title>
+    <!-- Custom SVG Favicon -->
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ff6b2b'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E">
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <link rel="stylesheet" href="{%static 'css/custom.css'%}">
+</head>
+
+<body class="h-full font-sans text-slate-800 antialiased selection:bg-[#ff6b2b] selection:text-white"
+    hx-headers='{"X-CSRFToken": "{{csrf_token}}"}'>
+    {%if user.is_authenticated%}
+    <div class="min-h-screen flex flex-col lg:flex-row bg-[#f4f6fa]">
+        <!-- Mobile Top Bar -->
+        <div
+            class="no-print lg:hidden bg-[#0e1726] text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
+            <div class="flex items-center gap-2.5">
+                <span
+                    class="h-7 w-7 rounded-full bg-gradient-to-tr from-[#ff5722] to-[#ff8a50] flex items-center justify-center text-white shadow-sm">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8" />
+                    </svg>
+                </span>
+                <span class="font-extrabold text-base tracking-tight text-white">DairyERP<span
+                        class="text-[#ff6b2b]">.</span></span>
+            </div>
+            <button type="button" onclick="document.getElementById('erp-sidebar').classList.toggle('hidden')"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700">
+                <span>☰ Menu</span>
+            </button>
+        </div>
+
+        <!-- Deep Navy Lector-Style Sidebar (Fixed/Sticky on Desktop while scrolling) -->
+        <aside id="erp-sidebar"
+            class="no-print hidden lg:flex w-full lg:w-60 lg:sticky lg:top-0 lg:h-screen bg-[#0e1726] text-slate-300 flex-shrink-0 flex-col justify-between select-none shadow-xl z-30">
+            <div class="flex-1 min-h-0 flex flex-col">
+                <!-- Brand Header -->
+                <div class="px-6 py-5 flex items-center gap-3 border-b border-white/[0.06] flex-shrink-0">
+                    <span
+                        class="h-8 w-8 rounded-full bg-gradient-to-tr from-[#ff5722] to-[#ff8a50] flex items-center justify-center text-white shadow-md shadow-orange-500/30">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8" />
+                        </svg>
+                    </span>
+                    <span class="text-xl font-extrabold text-white tracking-tight">
+                        DairyERP<span class="text-[#ff6b2b]">.</span>
+                    </span>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-[13px]">
+                    {%if request.resolver_match.url_name == 'dashboard'%}
+                    <a href="{%url 'core:dashboard'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        <span>Dashboard</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'core:dashboard'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        <span>Dashboard</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'branch_list'%}
+                    <a href="{%url 'core:branch_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
+                        </svg>
+                        <span>Branches</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'core:branch_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
+                        </svg>
+                        <span>Branches</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'farmer_list' or request.resolver_match.url_name == 'farmer_detail'%}
+                    <a href="{%url 'partners:farmer_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span>Farmers &amp; Partners</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'partners:farmer_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span>Farmers &amp; Partners</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'company_list'%}
+                    <a href="{%url 'partners:company_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span>Receiving Companies</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'partners:company_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span>Receiving Companies</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'transporter_list'%}
+                    <a href="{%url 'partners:transporter_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1" />
+                        </svg>
+                        <span>Transporters</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'partners:transporter_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1" />
+                        </svg>
+                        <span>Transporters</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'collection_list'%}
+                    <a href="{%url 'inventory:collection_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                        </svg>
+                        <span>Milk Collections</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'inventory:collection_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                        </svg>
+                        <span>Milk Collections</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'loading_list'%}
+                    <a href="{%url 'inventory:loading_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Milk Loading</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'inventory:loading_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Milk Loading</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'reconciliation_detail'%}
+                    <a href="{%url 'inventory:reconciliation_detail'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Cooler Reconciliation</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'inventory:reconciliation_detail'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Cooler Reconciliation</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'advance_list'%}
+                    <a href="{%url 'finance:advance_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                        </svg>
+                        <span>Farmer Advances</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'finance:advance_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                        </svg>
+                        <span>Farmer Advances</span>
+                    </a>
+                    {%endif%}
+
+                    {%if 'settlement' in request.resolver_match.url_name%}
+                    <a href="{%url 'finance:settlement_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>15-Day Settlements</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'finance:settlement_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        <span>15-Day Settlements</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'advances_payments_tracker'%}
+                    <a href="{%url 'finance:advances_payments_tracker'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        <span>Advances &amp; Payments</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'finance:advances_payments_tracker'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                        <span>Advances &amp; Payments</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'staff_payroll'%}
+                    <a href="{%url 'finance:staff_payroll'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Staff Payroll</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'finance:staff_payroll'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Staff Payroll</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.url_name == 'expense_list'%}
+                    <a href="{%url 'finance:expense_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Operational Expenses</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'finance:expense_list'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Operational Expenses</span>
+                    </a>
+                    {%endif%}
+
+                    {%if request.resolver_match.namespace == 'reports'%}
+                    <a href="{%url 'reports:pnl_report'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-bold text-white bg-white/[0.08] border-l-4 border-[#ff6b2b] transition">
+                        <svg class="w-4 h-4 text-[#ff6b2b] flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                        </svg>
+                        <span>Financial Reports</span>
+                    </a>
+                    {%else%}
+                    <a href="{%url 'reports:pnl_report'%}"
+                        class="flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-white/[0.05] hover:text-white transition">
+                        <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                        </svg>
+                        <span>Financial Reports</span>
+                    </a>
+                    {%endif%}
+                </nav>
+            </div>
+
+            <!-- Bottom Shortcut: Rate & Period Settings -->
+            <div class="p-3 border-t border-white/[0.06]">
+                <a href="{%url 'core:dashboard'%}#system-settings-drawer" onclick="openSystemSettingsDrawer()"
+                    class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-semibold text-slate-400 hover:bg-white/[0.05] hover:text-white transition">
+                    <svg class="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>Rate &amp; Period Settings</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Crisp White Lector-Style Top Header Bar -->
+            <header
+                class="no-print bg-white border-b border-slate-200/70 px-6 py-3 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20 shadow-xs">
+                <div class="flex items-center gap-4">
+                    <button type="button" onclick="document.getElementById('erp-sidebar').classList.toggle('lg:hidden')"
+                        class="text-slate-400 hover:text-slate-700 p-1 rounded-lg transition" title="Toggle Sidebar">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h12" />
+                        </svg>
+                    </button>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-slate-800 tracking-tight">
+                            {%block page_heading%}
+                            Dashboard
+                            {%endblock%}
+                        </h2>
+                    </div>
+                </div>
+
+                <!-- Right Header Status Pills, Branch Switcher, Notification Badges & User Profile -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Multi-Branch Switcher -->
+                    <form method="post" action="{%url 'core:switch_branch'%}" class="hidden sm:flex items-center gap-1">
+                        {%csrf_token%}
+                        <select name="branch" onchange="this.form.submit()" title="Switch Collection Branch"
+                            class="rounded-full bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-1 text-xs font-bold text-slate-700 focus:border-[#ff6b2b] focus:outline-none cursor-pointer">
+                            <option value="ALL" {%if global_branch_mode == 'ALL' %}selected{%endif%}>All Branches</option>
+                            {%for brn in global_branches%}
+                            <option value="{{brn.pk}}" {%if global_active_branch and brn.pk == global_active_branch.pk%}selected{%endif%}>{{brn.branch_code}} · {{brn.name}}
+                            </option>
+                            {%endfor%}
+                        </select>
+                        {%if is_manager%}
+                        <button type="button"
+                            onclick="document.getElementById('create-branch-modal').classList.remove('hidden')"
+                            title="Create New Collection Branch"
+                            class="rounded-full bg-slate-100 hover:bg-slate-800 hover:text-white border border-slate-200 px-2.5 py-1 text-[11px] font-extrabold text-slate-700 transition cursor-pointer">
+                            + Branch
+                        </button>
+                        {%endif%}
+                    </form>
+
+                    <!-- Quick Buying Rate Pill -->
+                    {%if is_manager%}
+                    <button type="button" onclick="openQuickPriceModal()" title="Click to update milk buying price"
+                        class="inline-flex items-center gap-2 rounded-full bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1 text-xs transition cursor-pointer">
+                        <span class="h-2 w-2 rounded-full bg-[#0ea5e9]"></span>
+                        <span class="text-sky-900 font-semibold">Rate:</span>
+                        {%if global_active_price%}
+                        <span class="font-mono font-bold text-sky-950">UGX
+                            {{global_active_price.price_per_litre|intcomma}}/L</span>
+                        {%else%}
+                        <span class="font-bold text-[#ff6b2b]">+ Set Rate</span>
+                        {%endif%}
+                    </button>
+                    {%else%}
+                    <span
+                        class="inline-flex items-center gap-2 rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs">
+                        <span class="h-2 w-2 rounded-full bg-[#0ea5e9]"></span>
+                        <span class="text-sky-900 font-semibold">Rate:</span>
+                        {%if global_active_price%}
+                        <span class="font-mono font-bold text-sky-950">UGX
+                            {{global_active_price.price_per_litre|intcomma}}/L</span>
+                        {%else%}
+                        <span class="font-semibold text-slate-500">Not Set</span>
+                        {%endif%}
+                    </span>
+                    {%endif%}
+
+                    <!-- Active Period Status Pill -->
+                    <a href="{%url 'core:dashboard'%}#system-settings-drawer" onclick="openSystemSettingsDrawer()"
+                        class="hidden sm:inline-flex items-center gap-2 rounded-full bg-orange-50 hover:bg-orange-100 border border-orange-200 px-3 py-1 text-xs transition">
+                        <span class="h-2 w-2 rounded-full bg-[#ff6b2b]"></span>
+                        {%if global_active_period%}
+                        <span class="font-semibold text-slate-800">{{global_active_period.name}}</span>
+                        {%else%}
+                        <span class="font-semibold text-orange-800">15-Day Window</span>
+                        {%endif%}
+                    </a>
+
+                    <!-- Bell Icon with Conditional Actionable Alert Badge -->
+                    <a href="{%url 'core:dashboard'%}#system-settings-drawer" onclick="openSystemSettingsDrawer()"
+                        title="System Status & Period Alerts"
+                        class="relative p-1.5 text-slate-400 hover:text-slate-700 transition">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                        </svg>
+                        {%if global_alert_count%}
+                        <span
+                            class="absolute top-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-[#ff6b2b] text-white text-[9px] font-bold flex items-center justify-center">
+                            {{global_alert_count}}
+                        </span>
+                        {%endif%}
+                    </a>
+
+                    <!-- Avatar & Role Pill -->
+                    <div class="flex items-center gap-2 pl-1">
+                        <div
+                            class="h-8 w-8 rounded-full bg-[#0e1726] text-white flex items-center justify-center text-xs font-extrabold uppercase shadow-xs">
+                            {{user.username|slice:":2"}}
+                        </div>
+                        <div class="hidden md:block text-left leading-tight">
+                            <p class="text-xs font-bold text-slate-800">{{user.get_full_name|default:user.username}}</p>
+                            <p class="text-[10px] font-semibold text-slate-400">{{user_role|default:"Staff"}}</p>
+                        </div>
+                    </div>
+
+                    <!-- Settings Gear Icon -->
+                    <button type="button" onclick="openSystemSettingsDrawer()" title="Open Rate & Period Settings"
+                        class="p-1.5 text-slate-400 hover:text-slate-700 transition">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+
+                    <!-- Sign Out -->
+                    <form method="post" action="{%url 'core:logout'%}">
+                        {%csrf_token%}
+                        <button type="submit"
+                            class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 transition">
+                            Sign Out
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="flex-1 p-5 sm:p-6 max-w-[1400px] w-full mx-auto space-y-6">
+                {%block content%}{%endblock%}
+            </main>
+        </div>
+    </div>
+
+    {%if is_manager%}
+    <!-- Quick Top-Bar Milk Buying Price Update Modal (Manager Only) -->
+    <div id="quick-price-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold tracking-tight">Farmer Milk Buying Rate &amp; Date Range</h3>
+                    <p class="text-[11px] text-slate-400">
+                        Step 1: Set general period / changing date-range prices at settlement. Step 2: Filter specific
+                        or small farmers who negotiated their own price.
+                    </p>
+                </div>
+                <button type="button" onclick="closeQuickPriceModal()"
+                    class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">
+                    ✕
+                </button>
+            </div>
+            <form method="post" action="{%url 'core:price_create'%}" class="p-6 space-y-4">
+                {%csrf_token%}
+                <input type="hidden" name="quick_modal" value="1">
+                <input type="hidden" name="pricing_scope" id="quick-pricing-scope" value="GENERAL">
+
+                <!-- 2-Step Pricing Mode Selector Tabs -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                    <button type="button" id="tab-quick-general" onclick="setQuickPricingScope('GENERAL')"
+                        class="rounded-lg bg-[#0e1726] text-white px-3 py-2 text-left transition cursor-pointer">
+                        <span class="block text-xs font-extrabold">1. General Period / Date-Range Price</span>
+                        <span class="block text-[10px] text-slate-300">Price all farmers for whole period or changing sub-dates</span>
+                    </button>
+                    <button type="button" id="tab-quick-specific" onclick="setQuickPricingScope('SPECIFIC')"
+                        class="rounded-lg bg-transparent text-slate-700 hover:bg-white/70 px-3 py-2 text-left transition cursor-pointer">
+                        <span class="block text-xs font-extrabold">2. Specific / Small Negotiated Farmers</span>
+                        <span class="block text-[10px] text-slate-500">Filter small or negotiated farmers &amp; set custom price</span>
+                    </button>
+                </div>
+
+                <!-- Quick Period / Date Range Filter Presets -->
+                <div>
+                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Quick Date Range Selection (Supports Mid-Period Price Changes)
+                    </label>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.whole_period_from}}', '{{global_price_presets.whole_period_to}}', 'Whole 15-day period buying rate')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-orange-50 hover:bg-[#ff6b2b] hover:text-white text-[#ff6b2b] border border-orange-200 transition">
+                            {{global_price_presets.whole_period_label}}
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r1_5_from}}', '{{global_price_presets.r1_5_to}}', 'Buying rate for 1st to 5th')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            1st – 5th
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r6_10_from}}', '{{global_price_presets.r6_10_to}}', 'Buying rate for 6th to 10th')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            6th – 10th
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r1_10_from}}', '{{global_price_presets.r1_10_to}}', 'Buying rate for 1st to 10th')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            1st – 10th
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r11_15_from}}', '{{global_price_presets.r11_15_to}}', 'Buying rate for 11th to 15th')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            11th – 15th
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r16_25_from}}', '{{global_price_presets.r16_25_to}}', 'Buying rate for 16th to 25th')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            16th – 25th
+                        </button>
+                        <button type="button"
+                            onclick="setQuickPriceDates('{{global_price_presets.r26_end_from}}', '{{global_price_presets.r26_end_to}}', 'Buying rate for 26th to End of Month')"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 border border-slate-200 transition">
+                            26th – End
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            Buying Price (UGX / Litre) *
+                        </label>
+                        <input type="number" step="0.01" min="1" name="price_per_litre" id="quick-price-rate" required
+                            value="{{global_active_price.price_per_litre|default:'1150.00'}}" placeholder="e.g. 1200.00"
+                            class="w-full font-mono rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            From Date (Start) *
+                        </label>
+                        <input type="date" id="quick-price-from" name="effective_from" required
+                            value="{{global_price_presets.whole_period_from}}"
+                            class="w-full font-mono rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            To Date (End of Range)
+                        </label>
+                        <input type="date" id="quick-price-to" name="effective_to"
+                            value="{{global_price_presets.whole_period_to}}"
+                            class="w-full font-mono rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Step 2 Panel: Specific / Small Negotiated Farmers Filter & Checklist -->
+                <div id="quick-specific-farmers-panel" class="hidden rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                Filter Specific / Small Farmers Who Negotiated Their Own Price
+                            </h4>
+                            <p class="text-[11px] text-slate-500">
+                                Filter by period volume (small farmers), code range, village, route, or search &amp; check specific farmers below.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Small Farmers (Max Period L &le;)</label>
+                            <input type="number" step="0.1" min="0" name="max_period_litres" id="quick-max-litres"
+                                oninput="filterQuickModalFarmers()" placeholder="e.g. 100 (Small suppliers)"
+                                class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Farmer Code From</label>
+                            <input type="text" name="farmer_code_from" placeholder="e.g. FRM-0001"
+                                class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Farmer Code To</label>
+                            <input type="text" name="farmer_code_to" placeholder="e.g. FRM-0020"
+                                class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Search Farmer (Name / Code / Village)</label>
+                            <input type="text" id="quick-farmer-search" oninput="filterQuickModalFarmers()"
+                                placeholder="Type farmer name or code..."
+                                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Village Filter</label>
+                            <select name="village" id="quick-village-filter" onchange="filterQuickModalFarmers()"
+                                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                                <option value="">All Villages</option>
+                                {%for v in global_villages_for_pricing%}
+                                <option value="{{v}}">{{v}}</option>
+                                {%endfor%}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-600 mb-1">Transporter / Route</label>
+                            <select name="transporter" id="quick-route-filter" onchange="filterQuickModalFarmers()"
+                                class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs">
+                                <option value="">All Routes &amp; Direct</option>
+                                <option value="DIRECT">Direct (Self-Delivering) Only</option>
+                                {%for trn in global_transporters_for_pricing%}
+                                <option value="{{trn.pk}}">{{trn.transporter_code}} — {{trn.full_name}}</option>
+                                {%endfor%}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                                Check Specific Negotiated Farmers
+                            </span>
+                            <div class="flex items-center gap-3 text-[11px]">
+                                <button type="button" onclick="toggleQuickVisibleFarmers(true)"
+                                    class="font-bold text-[#ff6b2b] hover:underline">Check All Filtered</button>
+                                <button type="button" onclick="toggleQuickVisibleFarmers(false)"
+                                    class="font-bold text-slate-500 hover:underline">Clear</button>
+                            </div>
+                        </div>
+                        <div id="quick-farmer-checklist"
+                            class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+                            {%for gf in global_farmers_for_pricing%}
+                            <label data-search="{{gf.farmer_code|lower}} {{gf.full_name|lower}} {{gf.location_village|lower}} {{gf.phone_number}}"
+                                data-village="{{gf.location_village}}"
+                                data-route="{%if gf.default_transporter_id%}{{gf.default_transporter_id}}{%else%}DIRECT{%endif%}"
+                                data-litres="{{gf.active_period_litres|stringformat:'.2f'}}"
+                                class="quick-farmer-item flex items-center gap-2 text-xs text-slate-700 hover:bg-orange-50/60 px-2 py-1 rounded cursor-pointer">
+                                <input type="checkbox" name="farmer_ids" value="{{gf.pk}}"
+                                    class="quick-farmer-cb rounded border-slate-300 text-[#ff6b2b] focus:ring-[#ff6b2b]">
+                                <span class="font-mono font-bold text-slate-900">{{gf.farmer_code}}</span>
+                                <span class="truncate">{{gf.full_name}}</span>
+                                <span class="ml-auto font-mono text-[10px] text-slate-500">{{gf.active_period_litres|floatformat:1}} L</span>
+                            </label>
+                            {%empty%}
+                            <span class="text-xs text-slate-400 col-span-2">No active farmers registered yet.</span>
+                            {%endfor%}
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quick-general-schedule-options" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            Adjustment Reason / Notes
+                        </label>
+                        <input type="text" id="quick-price-notes" name="notes"
+                            placeholder="e.g. Period-end general rate (1st-10th or whole period)"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                    </div>
+
+                    {%if global_recent_schedules%}
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5">
+                        <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                            Configured General Period Date Ranges
+                        </p>
+                        <div class="space-y-1 max-h-24 overflow-y-auto">
+                            {%for s in global_recent_schedules%}
+                            <div
+                                class="flex items-center justify-between text-xs font-mono bg-white px-2.5 py-1.5 rounded-lg border border-slate-100">
+                                <span class="text-slate-600">{{s.effective_from|date:"d M Y"}} → {%if s.effective_to%}{{s.effective_to|date:"d M Y"}}{%else%}Present{%endif%}</span>
+                                <span class="font-bold text-slate-900">UGX {{s.price_per_litre|intcomma}}/L</span>
+                            </div>
+                            {%endfor%}
+                        </div>
+                    </div>
+                    {%endif%}
+
+                    <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer pt-1">
+                        <input type="checkbox" name="auto_close_previous" checked
+                            class="rounded border-slate-300 text-[#ff6b2b] focus:ring-[#ff6b2b]">
+                        <span>Automatically split or adjust overlapping date schedules &amp; price collections in range</span>
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeQuickPriceModal()"
+                        class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">
+                        Cancel
+                    </button>
+                    <button type="submit" id="quick-price-submit-btn"
+                        class="rounded-xl bg-[#ff6b2b] hover:bg-[#e85a1b] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">
+                        Apply General Buying Rate Range
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Create Collection Branch Modal (Manager Only) -->
+    <div id="create-branch-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold tracking-tight">Create New Collection Branch</h3>
+                    <p class="text-[11px] text-slate-400">Each branch operates its own cooler tank, farmers, routes
+                        &amp; settlement periods.</p>
+                </div>
+                <button type="button" onclick="document.getElementById('create-branch-modal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+            </div>
+            <form method="post" action="{%url 'core:branch_create'%}" class="p-6 space-y-4 text-xs">
+                {%csrf_token%}
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Branch / Centre Name *</label>
+                    <input type="text" name="name" required placeholder="e.g. Sanga Collection Branch"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Location / Sub-County</label>
+                    <input type="text" name="location" placeholder="e.g. Sanga Town Council, Kiruhura"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Cooler Tank Capacity (Litres) *</label>
+                    <input type="number" step="100" min="100" name="cooler_capacity_litres" value="5000" required
+                        class="w-full font-mono rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button"
+                        onclick="document.getElementById('create-branch-modal').classList.add('hidden')"
+                        class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit"
+                        class="rounded-xl bg-[#ff6b2b] hover:bg-[#e85a1b] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Create
+                        Branch</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {%endif%}
+
+    <script>
+        function openQuickPriceModal() {
+            var modal = document.getElementById('quick-price-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+        }
+        function closeQuickPriceModal() {
+            var modal = document.getElementById('quick-price-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+        function setQuickPriceDates(fromDate, toDate, noteLabel) {
+            var fromInput = document.getElementById('quick-price-from');
+            var toInput = document.getElementById('quick-price-to');
+            var notesInput = document.getElementById('quick-price-notes');
+            if (fromInput) fromInput.value = fromDate;
+            if (toInput) toInput.value = toDate;
+            if (notesInput && noteLabel) notesInput.value = noteLabel;
+        }
+        function setQuickPricingScope(scope) {
+            var scopeInput = document.getElementById('quick-pricing-scope');
+            var tabGeneral = document.getElementById('tab-quick-general');
+            var tabSpecific = document.getElementById('tab-quick-specific');
+            var specificPanel = document.getElementById('quick-specific-farmers-panel');
+            var generalOpts = document.getElementById('quick-general-schedule-options');
+            var submitBtn = document.getElementById('quick-price-submit-btn');
+            if (scopeInput) scopeInput.value = scope;
+            if (scope === 'SPECIFIC') {
+                if (tabSpecific) tabSpecific.className = 'rounded-lg bg-[#0e1726] text-white px-3 py-2 text-left transition cursor-pointer';
+                if (tabGeneral) tabGeneral.className = 'rounded-lg bg-transparent text-slate-700 hover:bg-white/70 px-3 py-2 text-left transition cursor-pointer';
+                if (specificPanel) specificPanel.classList.remove('hidden');
+                if (generalOpts) generalOpts.classList.add('hidden');
+                if (submitBtn) submitBtn.textContent = 'Apply Negotiated Price to Filtered / Selected Farmers';
+            } else {
+                if (tabGeneral) tabGeneral.className = 'rounded-lg bg-[#0e1726] text-white px-3 py-2 text-left transition cursor-pointer';
+                if (tabSpecific) tabSpecific.className = 'rounded-lg bg-transparent text-slate-700 hover:bg-white/70 px-3 py-2 text-left transition cursor-pointer';
+                if (specificPanel) specificPanel.classList.add('hidden');
+                if (generalOpts) generalOpts.classList.remove('hidden');
+                if (submitBtn) submitBtn.textContent = 'Apply General Buying Rate Range';
+            }
+        }
+        function filterQuickModalFarmers() {
+            var q = (document.getElementById('quick-farmer-search') ? document.getElementById('quick-farmer-search').value : '').toLowerCase().trim();
+            var village = (document.getElementById('quick-village-filter') ? document.getElementById('quick-village-filter').value : '').toLowerCase().trim();
+            var route = (document.getElementById('quick-route-filter') ? document.getElementById('quick-route-filter').value : '').trim();
+            var maxLRaw = document.getElementById('quick-max-litres') ? document.getElementById('quick-max-litres').value.trim() : '';
+            var maxL = maxLRaw !== '' ? parseFloat(maxLRaw) : null;
+            document.querySelectorAll('.quick-farmer-item').forEach(function (item) {
+                var s = (item.dataset.search || '').toLowerCase();
+                var v = (item.dataset.village || '').toLowerCase();
+                var r = item.dataset.route || '';
+                var l = parseFloat(item.dataset.litres || '0') || 0;
+                var show = true;
+                if (q && s.indexOf(q) === -1) show = false;
+                if (village && v.indexOf(village) === -1) show = false;
+                if (route && r !== route) show = false;
+                if (maxL !== null && !isNaN(maxL) && l > maxL) show = false;
+                item.style.display = show ? '' : 'none';
+            });
+        }
+        function toggleQuickVisibleFarmers(checked) {
+            document.querySelectorAll('.quick-farmer-item').forEach(function (item) {
+                if (!checked || item.style.display !== 'none') {
+                    var cb = item.querySelector('.quick-farmer-cb');
+                    if (cb) cb.checked = checked;
+                }
+            });
+        }
+        function setSectionPriceDates(fromDate, toDate, noteLabel) {
+            var drawer = document.getElementById('price-form-drawer');
+            if (drawer) {
+                var fromInput = drawer.querySelector('input[name="effective_from"]');
+                var toInput = drawer.querySelector('input[name="effective_to"]');
+                var notesInput = drawer.querySelector('input[name="notes"]');
+                if (fromInput) fromInput.value = fromDate;
+                if (toInput) toInput.value = toDate;
+                if (notesInput && noteLabel) notesInput.value = noteLabel;
+            }
+        }
+        function openSystemSettingsDrawer() {
+            var drawer = document.getElementById('system-settings-drawer');
+            if (drawer) {
+                drawer.open = true;
+                drawer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    </script>
+    {%else%}
+    {%block auth_content%}{%endblock%}
+    {%endif%}
+</body>
+
+</html>

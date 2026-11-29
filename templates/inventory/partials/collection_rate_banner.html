@@ -1,0 +1,18 @@
+{%load humanize%}
+{%if resolved_rate%}
+<div id="collection-rate-data" data-rate="{{resolved_rate.price_per_litre}}" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0e1726] text-white px-3.5 py-2 text-xs">
+    <div class="flex items-center gap-2">
+        <span class="h-2 w-2 rounded-full bg-[#2ecc71] animate-pulse"></span>
+        <span class="text-slate-300">Auto-Resolved Buying Rate for <strong class="font-mono text-white">{{target_date|date:"Y-m-d"}}</strong>:</span>
+        <span class="font-mono font-extrabold text-[#ff6b2b] text-sm">UGX {{resolved_rate.price_per_litre|intcomma}}/L</span>
+    </div>
+    <span class="text-[11px] font-mono text-slate-400">
+        Schedule: {{resolved_rate.effective_from|date:"M d"}} → {%if resolved_rate.effective_to%}{{resolved_rate.effective_to|date:"M d"}}{%else%}Open{%endif%}
+    </span>
+</div>
+{%elif resolved_rate_error%}
+<div id="collection-rate-data" data-rate="0" class="rounded-lg bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2 text-xs font-medium">
+    ⚠️ {{resolved_rate_error}}
+</div>
+{%endif%}
+<script>if (window.updateLiveGrossPreview) { window.updateLiveGrossPreview(); }</script>

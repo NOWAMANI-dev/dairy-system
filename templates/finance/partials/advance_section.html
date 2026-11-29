@@ -1,0 +1,296 @@
+{% load humanize %}
+<div id="advance-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Advances Issued</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold">{{ kpi_issued_count }} Advances</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span class="text-sm font-semibold text-slate-400">UGX</span> {{ kpi_total_issued|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Principal disbursed to farmers (all time)</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Recovered</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Repaid</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-emerald-700"><span class="text-sm font-semibold text-slate-400">UGX</span> {{ kpi_recovered_total|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Cash/MoMo: <strong class="font-mono text-slate-700">{{ kpi_recovered_direct|floatformat:0|intcomma }}</strong> · Milk: <strong class="font-mono text-slate-700">{{ kpi_recovered_milk|floatformat:0|intcomma }}</strong></p>
+        </div>
+
+        <div class="bg-[#0e1726] rounded-xl p-5 text-white shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Outstanding Balance</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-bold">{{ kpi_open_count }} Open</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-[#ff6b2b]"><span class="text-sm font-semibold text-slate-400">UGX</span> {{ kpi_outstanding|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-400">Owed by farmers, recoverable from milk</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs flex flex-col justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Actions</span>
+            {% if can_manage_finance %}
+            <button type="button" onclick="openFinanceModal('issue-advance-modal')"
+                class="mt-3 w-full inline-flex items-center justify-center rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                + Issue New Advance
+            </button>
+            {% else %}
+            <p class="mt-3 text-xs text-slate-500">Read-only. Only Managers or Accountants can issue advances.</p>
+            {% endif %}
+            <a href="{% url 'finance:settlement_list' %}" class="mt-2 text-center text-[11px] font-bold text-[#ff6b2b] hover:underline">15-Day Settlements →</a>
+        </div>
+    </div>
+
+    <!-- Filters & Advances Ledger -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Advances Ledger</h3>
+                <p class="text-xs text-slate-400">{{ advance_count }} record{{ advance_count|pluralize }} · Principal UGX {{ filtered_principal|floatformat:0|intcomma }} · Outstanding UGX {{ filtered_outstanding|floatformat:0|intcomma }}</p>
+            </div>
+
+            <form method="get" action="{% url 'finance:advance_list' %}"
+                hx-get="{% url 'finance:advance_list' %}" hx-target="#advance-section" hx-swap="outerHTML"
+                hx-trigger="change, submit"
+                class="flex flex-wrap items-center gap-2">
+                <input type="text" name="q" value="{{ farmer_q }}" placeholder="Search farmer or ADV-#..."
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                <select name="status"
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="">All Statuses</option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <input type="date" name="date_from" value="{{ date_from }}" title="Issued from"
+                    class="font-mono rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                <input type="date" name="date_to" value="{{ date_to }}" title="Issued to"
+                    class="font-mono rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                {% if farmer_q or status_filter or date_from or date_to %}
+                <a href="{% url 'finance:advance_list' %}" class="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 text-xs font-semibold transition">Reset</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Advance #</th>
+                        <th class="px-4 py-3">Issued</th>
+                        <th class="px-4 py-3">Farmer</th>
+                        <th class="px-4 py-3">Method / Ref</th>
+                        <th class="px-4 py-3 text-right">Principal</th>
+                        <th class="px-4 py-3 text-right">Recovered</th>
+                        <th class="px-4 py-3 text-right">Outstanding</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for adv in advances %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{ adv.advance_no }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600">{{ adv.issue_date|date:"Y-m-d" }}</td>
+                        <td class="px-4 py-3">
+                            <a href="{% url 'partners:farmer_detail' adv.farmer.pk %}" class="font-bold text-slate-800 hover:text-[#ff6b2b] transition">{{ adv.farmer.full_name }}</a>
+                            <span class="block text-[10px] font-mono text-slate-400">{{ adv.farmer.farmer_code }}{% if adv.reason_notes %} · {{ adv.reason_notes }}{% endif %}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">
+                            {{ adv.get_payment_method_display }}
+                            {% if adv.reference_no %}<span class="block text-[10px] font-mono text-slate-400">{{ adv.reference_no }}</span>{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ adv.principal_amount|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-emerald-700">{{ adv.amount_recovered|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold {% if adv.outstanding_balance > 0 %}text-[#ff6b2b]{% else %}text-slate-400{% endif %}">{{ adv.outstanding_balance|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-center">
+                            {% if adv.status == 'FULLY_RECOVERED' %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Fully Recovered</span>
+                            {% elif adv.status == 'PARTIALLY_RECOVERED' %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">Partial</span>
+                            {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">Active</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            {% if can_manage_finance and adv.outstanding_balance > 0 %}
+                            <button type="button"
+                                onclick="openRepayModal('{% url 'finance:advance_repay' adv.pk %}', '{{ adv.advance_no }}', '{{ adv.farmer.full_name|escapejs }}', '{{ adv.outstanding_balance|stringformat:'.2f' }}')"
+                                class="rounded-lg bg-slate-900 hover:bg-slate-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer">
+                                Record Repayment
+                            </button>
+                            {% else %}
+                            <span class="text-slate-300">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="px-4 py-10 text-center text-slate-400">No farmer advances match the current filter.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recent Repayments -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100">
+            <h3 class="text-sm font-extrabold text-slate-900">Recent Repayments</h3>
+            <p class="text-xs text-slate-400">Direct Cash / Mobile Money repayments and automatic 15-day milk settlement deductions.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Repayment #</th>
+                        <th class="px-4 py-3">Date</th>
+                        <th class="px-4 py-3">Advance / Farmer</th>
+                        <th class="px-4 py-3">Method</th>
+                        <th class="px-4 py-3">Reference</th>
+                        <th class="px-4 py-3 text-right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for rp in recent_repayments %}
+                    <tr>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{ rp.repayment_no }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600">{{ rp.repayment_date|date:"Y-m-d" }}</td>
+                        <td class="px-4 py-3"><span class="font-mono text-slate-500">{{ rp.advance.advance_no }}</span> · <span class="font-semibold text-slate-800">{{ rp.advance.farmer.full_name }}</span></td>
+                        <td class="px-4 py-3">
+                            {% if rp.repayment_method == 'MILK_DEDUCTION' %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-orange-50 text-[#ff6b2b]">Milk Deduction</span>
+                            {% else %}
+                            <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">{{ rp.get_repayment_method_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-mono text-slate-500">{{ rp.reference_no|default:"—" }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">UGX {{ rp.amount_repaid|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No repayments recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if can_manage_finance %}
+    <!-- Issue Advance Modal -->
+    <div id="issue-advance-modal" class="{% if not open_issue_modal %}hidden {% endif %}fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Issue New Farmer Advance</h3>
+                    <p class="text-[11px] text-slate-400">Recovered automatically from future 15-day milk settlements.</p>
+                </div>
+                <button type="button" onclick="closeFinanceModal('issue-advance-modal')" class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form method="post" action="{% url 'finance:advance_create' %}"
+                hx-post="{% url 'finance:advance_create' %}" hx-target="#advance-section" hx-swap="outerHTML"
+                class="p-6 space-y-4">
+                {% csrf_token %}
+                {% if advance_form.non_field_errors %}
+                <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-semibold">
+                    {% for err in advance_form.non_field_errors %}<div>• {{ err }}</div>{% endfor %}
+                </div>
+                {% endif %}
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Farmer *</label>
+                    {{ advance_form.farmer }}
+                    {% if advance_form.farmer.errors %}<p class="mt-1 text-xs text-rose-600">{{ advance_form.farmer.errors.0 }}</p>{% endif %}
+                </div>
+                {% include "finance/partials/advance_coverage_banner.html" %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Issue Date *</label>
+                        {{ advance_form.issue_date }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Principal (UGX) *</label>
+                        {{ advance_form.principal_amount }}
+                        {% if advance_form.principal_amount.errors %}<p class="mt-1 text-xs text-rose-600">{{ advance_form.principal_amount.errors.0 }}</p>{% endif %}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Disbursed Via *</label>
+                        {{ advance_form.payment_method }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reference No.</label>
+                        {{ advance_form.reference_no }}
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reason / Notes</label>
+                    {{ advance_form.reason_notes }}
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeFinanceModal('issue-advance-modal')" class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Issue Advance</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Record Repayment Modal -->
+    <div id="repay-advance-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Record Direct Repayment — <span id="repay-advance-no" class="font-mono text-[#ff6b2b]"></span></h3>
+                    <p class="text-[11px] text-slate-400"><span id="repay-farmer-name"></span> · Outstanding: UGX <span id="repay-outstanding" class="font-mono"></span></p>
+                </div>
+                <button type="button" onclick="closeFinanceModal('repay-advance-modal')" class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form id="repay-advance-form" method="post" action="#"
+                hx-post="#" hx-target="#advance-section" hx-swap="outerHTML" class="p-6 space-y-4">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Date *</label>
+                        {{ repay_form.repayment_date }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Amount (UGX) *</label>
+                        {{ repay_form.amount_repaid }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Method *</label>
+                        {{ repay_form.repayment_method }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reference</label>
+                        {{ repay_form.reference_no }}
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeFinanceModal('repay-advance-modal')" class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Save Repayment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        function openFinanceModal(id) { var m = document.getElementById(id); if (m) m.classList.remove('hidden'); }
+        function closeFinanceModal(id) { var m = document.getElementById(id); if (m) m.classList.add('hidden'); }
+        function openRepayModal(url, advanceNo, farmerName, outstanding) {
+            var form = document.getElementById('repay-advance-form');
+            form.setAttribute('action', url);
+            form.setAttribute('hx-post', url);
+            if (window.htmx) { htmx.process(form); }
+            document.getElementById('repay-advance-no').textContent = advanceNo;
+            document.getElementById('repay-farmer-name').textContent = farmerName;
+            document.getElementById('repay-outstanding').textContent = Number(outstanding).toLocaleString();
+            var amount = form.querySelector('input[name="amount_repaid"]');
+            if (amount) { amount.value = outstanding; amount.max = outstanding; }
+            openFinanceModal('repay-advance-modal');
+        }
+    </script>
+</div>

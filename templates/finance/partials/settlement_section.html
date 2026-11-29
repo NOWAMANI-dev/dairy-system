@@ -1,0 +1,974 @@
+{% load humanize %}
+<div id="settlement-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    <!-- Period Selector -->
+    <div
+        class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-extrabold text-slate-900">15-Day Farmer Settlement Wizard</h2>
+            <p class="text-xs text-slate-500">Preview earnings at date-specific buying rates, approve advance &amp;
+                other deductions, then generate and disburse the payroll register.</p>
+        </div>
+        <form method="get" action="{% url 'finance:settlement_list' %}" hx-get="{% url 'finance:settlement_list' %}"
+            hx-target="#settlement-section" hx-swap="outerHTML" hx-trigger="change" class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">Settlement Period:</label>
+            <select name="period"
+                class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#ff6b2b] focus:outline-none">
+                {% for p in all_periods %}
+                <option value="{{ p.pk }}" {% if selected_period and p.pk == selected_period.pk %}selected{% endif %}>
+                    {{ p.name }} ({{ p.start_date|date:"M d" }}–{{ p.end_date|date:"M d, Y" }}) · {{ p.get_status_display }}
+                </option>
+                {% empty %}
+                <option value="">No settlement periods configured</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    {% if selected_period %}
+    <!-- Cooler Reconciliation Readiness Banner -->
+    {% if reconciliation_is_ready %}
+    <div
+        class="rounded-xl border border-emerald-200 bg-emerald-50/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5">
+            <span
+                class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white font-bold">✓</span>
+            <div>
+                <p class="font-extrabold text-emerald-900">Cooler Mass-Balance Verified ({{ reconciliation.get_status_display }}) · Period {{ selected_period.get_status_display }}</p>
+                <p class="text-emerald-700">Expected {{ reconciliation.expected_closing_stock_litres|intcomma }} L vs
+                    Physical Dipstick {{ reconciliation.physical_closing_stock_litres|intcomma }} L (Variance: {{ reconciliation.variance_litres|intcomma }} L). Cleared for farmer settlement &amp; payout.</p>
+            </div>
+        </div>
+        <a href="{% url 'inventory:reconciliation_detail' %}?period={{ selected_period.pk }}"
+            class="font-bold text-emerald-800 hover:underline whitespace-nowrap">View Cooler Audit →</a>
+    </div>
+    {% else %}
+    <div
+        class="rounded-xl border {% if reconciliation and reconciliation.status == 'FLAGGED_FOR_INVESTIGATION' %}border-rose-200 bg-rose-50/80{% else %}border-amber-200 bg-amber-50/80{% endif %} px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5">
+            <span
+                class="inline-flex items-center justify-center w-6 h-6 rounded-full {% if reconciliation and reconciliation.status == 'FLAGGED_FOR_INVESTIGATION' %}bg-rose-600{% else %}bg-amber-500{% endif %} text-white font-bold">!</span>
+            <div>
+                {% if reconciliation and reconciliation.status == 'FLAGGED_FOR_INVESTIGATION' %}
+                <p class="font-extrabold text-rose-900">Cooler Audit Flagged for Investigation (Variance: {{ reconciliation.variance_litres|intcomma }} L)</p>
+                <p class="text-rose-700">Physical dipstick stock does not match expected cooler balance. Resolve cooler
+                    variance and lock the period before disbursing final payouts.</p>
+                {% else %}
+                <p class="font-extrabold text-amber-900">Period Still {{ selected_period.get_status_display }} — Cooler
+                    Audit Not Yet Locked</p>
+                <p class="text-amber-800">You can preview and draft settlements now, but remember to complete the 15-day
+                    cooler dipstick reconciliation and lock the period before final payout.</p>
+                {% endif %}
+            </div>
+        </div>
+        <a href="{% url 'inventory:reconciliation_detail' %}?period={{ selected_period.pk }}"
+            class="rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 font-bold whitespace-nowrap transition">Reconcile
+            Cooler Stock →</a>
+    </div>
+    {% endif %}
+
+    <!-- Register KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Period Gross Milk
+                Earnings</span>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span
+                    class="text-sm text-slate-400">UGX</span> {{ preview_total_gross|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ preview_total_litres|intcomma }} L from {{ preview_rows|length }} farmer{{ preview_rows|length|pluralize }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Net Payable (Register)</span>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span
+                    class="text-sm text-slate-400">UGX</span> {{ reg_total_net|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ settlements|length }} settlement{{ settlements|length|pluralize }} generated</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Paid Out</span>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-emerald-700"><span
+                    class="text-sm text-slate-400">UGX</span> {{ reg_total_paid|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ reg_paid_count }} of {{ settlements|length }} fully paid</p>
+        </div>
+        <div class="bg-[#0e1726] rounded-xl p-5 text-white shadow-xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Balance Still Due</span>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-[#ff6b2b]"><span
+                    class="text-sm text-slate-400">UGX</span> {{ reg_total_balance|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-400">MoMo: {{ momo_unpaid_balance|floatformat:0|intcomma }} · Cash: {{ cash_unpaid_balance|floatformat:0|intcomma }}</p>
+        </div>
+    </div>
+
+    {% if can_manage_finance and not period_is_settled %}
+    <!-- End-of-Period 2-Step Farmer Buying Price & Negotiated Rate Manager -->
+    <details id="period-pricing-drawer" open class="group bg-white rounded-xl border
+        border-slate-200/80 shadow-xs overflow-hidden">
+        <summary
+            class="cursor-pointer select-none px-6 py-4 bg-slate-50/80 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-100/70 transition list-none">
+            <div class="flex items-center gap-3">
+                <span
+                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0e1726] text-[#ff6b2b] font-extrabold text-sm">UGX</span>
+                <div>
+                    <h3 class="text-sm font-extrabold text-slate-900">
+                        End-of-Period Farmer Buying Price &amp; Negotiated Rate Manager
+                        {% if unpriced_collections_count > 0 %}
+                        <span class="ml-2 px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-extrabold">{{ unpriced_collections_count }} Unpriced Deliver{{ unpriced_collections_count|pluralize:"y,ies" }}</span>
+                        {% endif %}
+                    </h3>
+                    <p class="text-xs text-slate-500">
+                        <strong>Step 1:</strong> Set general buying price(s) at period-end for the whole period or changing date ranges (e.g. Days 1–7, Days 8–15).
+                        <strong>Step 2:</strong> Filter small or specific farmers who directly negotiated with the buyer and give them their own price.
+                    </p>
+                </div>
+            </div>
+            <span class="text-xs font-bold text-[#ff6b2b] group-open:rotate-180 transition">▾</span>
+        </summary>
+
+        <form id="period-batch-pricing-form" method="post" action="{% url 'finance:settlement_batch_pricing' selected_period.pk %}"
+            hx-post="{% url 'finance:settlement_batch_pricing' selected_period.pk %}" hx-target="#settlement-section"
+            hx-swap="outerHTML" class="p-6 space-y-4 text-xs">
+            {% csrf_token %}
+            <input type="hidden" name="pricing_scope" id="bp-pricing-scope" value="GENERAL">
+
+            <!-- 2-Step Workflow Tabs -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                <button type="button" id="bp-tab-general" onclick="setBatchPricingScope('GENERAL')"
+                    class="rounded-lg bg-[#0e1726] text-white px-4 py-2.5 text-left transition cursor-pointer">
+                    <span class="block text-xs font-extrabold">Step 1: General Period / Date-Range Buying Price</span>
+                    <span class="block text-[10px] text-slate-300">Apply general rate to all farmers for the whole period or changing sub-dates (e.g. 1st–10th, 11th–15th)</span>
+                </button>
+                <button type="button" id="bp-tab-specific" onclick="setBatchPricingScope('SPECIFIC')"
+                    class="rounded-lg bg-transparent text-slate-700 hover:bg-white/80 px-4 py-2.5 text-left transition cursor-pointer">
+                    <span class="block text-xs font-extrabold">Step 2: Specific / Small Negotiated Farmers Only</span>
+                    <span class="block text-[10px] text-slate-500">Filter small farmers or specific suppliers who directly negotiated with the buyer &amp; give them their own rate</span>
+                </button>
+            </div>
+
+            <!-- Quick Date Sub-Window Presets for Mid-Period Price Changes -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500 mr-1">Quick Sub-Period Window:</span>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ selected_period.start_date|date:'Y-m-d' }}';document.getElementById('bp-date-to').value='{{ selected_period.end_date|date:'Y-m-d' }}';"
+                    class="px-2.5 py-1 rounded-md bg-orange-50 hover:bg-[#ff6b2b] hover:text-white text-[#ff6b2b] border border-orange-200 font-bold text-[11px] transition">
+                    Whole Period ({{ selected_period.start_date|date:"d M" }}–{{ selected_period.end_date|date:"d M" }})
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r1_5_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r1_5_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    1st – 5th
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r6_10_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r6_10_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    6th – 10th
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r1_10_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r1_10_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    1st – 10th
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r11_15_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r11_15_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    11th – 15th
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r16_25_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r16_25_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    16th – 25th
+                </button>
+                <button type="button" onclick="document.getElementById('bp-date-from').value='{{ global_price_presets.r26_end_from }}';document.getElementById('bp-date-to').value='{{ global_price_presets.r26_end_to }}';"
+                    class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-800 hover:text-white text-slate-700 font-bold text-[11px] transition">
+                    26th – End
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Buying Price
+                        (UGX / Litre) *</label>
+                    <input type="number" step="0.01" min="1" name="price_per_litre" id="bp-price-input" required placeholder="e.g. 1200.00"
+                        class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">From Date
+                        (Within Period)</label>
+                    <input type="date" id="bp-date-from" name="date_from"
+                        value="{{ selected_period.start_date|date:'Y-m-d' }}"
+                        class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">To Date
+                        (Within Period)</label>
+                    <input type="date" id="bp-date-to" name="date_to"
+                        value="{{ selected_period.end_date|date:'Y-m-d' }}"
+                        class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Branch
+                        Filter</label>
+                    <select name="branch"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800">
+                        <option value="">All Branches</option>
+                        {% for b in all_branches %}
+                        <option value="{{ b.pk }}">{{ b.branch_code }} — {{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Step 2 Panel: Specific / Small Negotiated Farmers Filters & Multi-Select Checklist -->
+            <div id="bp-specific-farmers-panel" class="hidden rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-orange-900 mb-1">Small Farmers (Max L &le;)</label>
+                        <input type="number" step="0.1" min="0" name="max_period_litres" id="bp-max-litres"
+                            oninput="filterSettlementBatchFarmers()" placeholder="e.g. 100 L"
+                            class="w-full font-mono rounded-lg border border-orange-300 bg-white px-2.5 py-1.5 text-xs text-slate-900">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Min Period L (&ge;)</label>
+                        <input type="number" step="0.1" min="0" name="min_period_litres" id="bp-min-litres"
+                            oninput="filterSettlementBatchFarmers()" placeholder="Optional min L"
+                            class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Farmer Code From</label>
+                        <input type="text" name="farmer_code_from" placeholder="e.g. FRM-0001"
+                            class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Farmer Code To</label>
+                        <input type="text" name="farmer_code_to" placeholder="e.g. FRM-0050"
+                            class="w-full font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Village / Zone</label>
+                        <input type="text" name="village" id="bp-village-input" list="village-datalist"
+                            oninput="filterSettlementBatchFarmers()" placeholder="All villages or type..."
+                            class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900">
+                        <datalist id="village-datalist">
+                            {% for v in distinct_villages %}
+                            <option value="{{ v }}"></option>
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Transporter / Route</label>
+                        <select name="transporter" id="bp-transporter-select" onchange="filterSettlementBatchFarmers()"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                            <option value="">All Routes &amp; Direct</option>
+                            <option value="DIRECT">Direct (Self-Delivering) Farmers Only</option>
+                            {% for t in all_transporters %}
+                            <option value="{{ t.pk }}">{{ t.transporter_code }} — {{ t.full_name }} ({{ t.route_or_zone }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Multi-Select Individual Farmers Checklist with Live Search -->
+                <div class="pt-2 border-t border-orange-200/70">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+                            <input type="text" id="bp-farmer-search" oninput="filterSettlementBatchFarmers()"
+                                placeholder="Search farmer by name, FRM code, phone, or village..."
+                                class="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                        </div>
+                        <div class="flex items-center gap-3 text-[11px]">
+                            <button type="button" onclick="toggleVisibleBatchFarmers(true)" class="font-bold text-[#ff6b2b] hover:underline">Check All Filtered Farmers</button>
+                            <button type="button" onclick="toggleVisibleBatchFarmers(false)" class="font-bold text-slate-500 hover:underline">Clear Checks</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2.5">
+                        {% for f in period_farmers %}
+                        <label data-search="{{ f.farmer_code|lower }} {{ f.full_name|lower }} {{ f.location_village|lower }} {{ f.phone_number }}"
+                            data-village="{{ f.location_village|lower }}"
+                            data-route="{% if f.default_transporter_id %}{{ f.default_transporter_id }}{% else %}DIRECT{% endif %}"
+                            data-litres="{{ f.period_litres|stringformat:'.2f' }}"
+                            class="bp-farmer-item flex items-center gap-2 text-xs text-slate-700 hover:bg-orange-50/70 px-2 py-1.5 rounded cursor-pointer border border-transparent hover:border-orange-200">
+                            <input type="checkbox" name="farmer_ids" value="{{ f.pk }}" class="batch-farmer-checkbox rounded border-slate-300 text-[#ff6b2b] focus:ring-[#ff6b2b]">
+                            <span class="font-mono font-bold text-slate-900">{{ f.farmer_code }}</span>
+                            <span class="truncate font-medium">{{ f.full_name }}</span>
+                            <span class="ml-auto font-mono text-[10px] whitespace-nowrap {% if f.period_litres > 0 %}text-emerald-700 font-bold{% else %}text-slate-400{% endif %}">
+                                {{ f.period_litres|floatformat:1 }} L{% if f.period_avg_rate > 0 %} @ {{ f.period_avg_rate|floatformat:0 }}{% endif %}
+                            </span>
+                        </label>
+                        {% empty %}
+                        <span class="text-xs text-slate-400 col-span-3">No farmers have recorded collections in this period yet.</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <span id="bp-helper-text" class="text-[11px] text-slate-500">
+                    <strong>Step 1 (General Mode):</strong> Prices all unpaid farmers in the selected date window. After setting the general rate, switch to <strong>Step 2</strong> to filter small or negotiated farmers.
+                </span>
+                <button type="submit" id="bp-submit-btn"
+                    class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] text-white px-5 py-2 text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                    Apply Buying Price to Matching Collections
+                </button>
+            </div>
+        </form>
+    </details>
+    {% endif %}
+
+    <!-- Settlement Preview & Batch Run -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div
+            class="px-6 py-4 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Settlement Preview &amp; Batch Run</h3>
+                <p class="text-xs text-slate-500">Approved advance deduction is pre-filled with <code
+                        class="font-mono">min(gross earnings, outstanding advance)</code>. Combined advance and other
+                    deductions are capped so net pay never goes negative.</p>
+            </div>
+        </div>
+
+        <form method="post" action="{% url 'finance:settlement_generate' selected_period.pk %}"
+            hx-post="{% url 'finance:settlement_generate' selected_period.pk %}" hx-target="#settlement-section"
+            hx-swap="outerHTML"
+            hx-confirm="Generate settlements for {{ selected_period.name }}? Advance deductions will be booked oldest-advance-first.">
+            {% csrf_token %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-xs">
+                    <thead>
+                        <tr
+                            class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                            <th class="px-4 py-3">Farmer</th>
+                            <th class="px-4 py-3 text-right">Litres</th>
+                            <th class="px-4 py-3">Rate Breakdown</th>
+                            <th class="px-4 py-3 text-right">Gross Earnings</th>
+                            <th class="px-4 py-3 text-right">Outstanding Advance</th>
+                            <th class="px-4 py-3 text-right">Approved Advance Ded.</th>
+                            <th class="px-4 py-3 text-right">Other Deductions</th>
+                            <th class="px-4 py-3 text-right">Net Payable</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for row in preview_rows %}
+                        <tr class="hover:bg-slate-50/80 transition js-preview-row"
+                            data-gross="{{ row.gross_milk_earnings|stringformat:'.2f' }}"
+                            data-max="{% if row.gross_milk_earnings < row.outstanding_advance_balance %}{{ row.gross_milk_earnings|stringformat:'.2f' }}{% else %}{{ row.outstanding_advance_balance|stringformat:'.2f' }}{% endif %}">
+                            <td class="px-4 py-3">
+                                <span class="font-bold text-slate-800">{{ row.farmer.full_name }}</span>
+                                <span class="block text-[10px] font-mono text-slate-400">{{ row.farmer.farmer_code }} ·
+                                    {{ row.farmer.get_payment_preference_display }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ row.total_litres|intcomma }}</td>
+                            <td class="px-4 py-3 font-mono text-[11px] text-slate-600">
+                                {% for b in row.price_breakdown %}
+                                <div>{{ b.litres|intcomma }} L × {{ b.unit_price|floatformat:0|intcomma }}</div>
+                                {% endfor %}
+                                {% if row.has_price_change %}<span
+                                    class="inline-flex mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700">Mid-period
+                                    rate change</span>{% endif %}
+                                {% if can_manage_finance and not period_is_settled and not row.is_locked %}
+                                <button type="button" onclick="selectSingleFarmerForNegotiatedPrice('{{ row.farmer.pk }}')"
+                                    class="mt-1 block text-[10px] font-sans font-bold text-[#ff6b2b] hover:underline cursor-pointer">
+                                    ✎ Set Custom Price
+                                </button>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ row.gross_milk_earnings|floatformat:0|intcomma }}</td>
+                            <td
+                                class="px-4 py-3 text-right font-mono {% if row.outstanding_advance_balance > 0 %}text-[#ff6b2b] font-bold{% else %}text-slate-400{% endif %}">
+                                {{ row.outstanding_advance_balance|floatformat:0|intcomma }}</td>
+                            <td class="px-4 py-3 text-right">
+                                {% if row.is_locked %}
+                                <span class="font-mono font-bold text-slate-700 js-ded-locked"
+                                    data-val="{{ row.approved_advance_deduction|stringformat:'.2f' }}">{{ row.approved_advance_deduction|floatformat:0|intcomma }}</span>
+                                <span class="block text-[10px] text-slate-400">Locked (payment started)</span>
+                                {% else %}
+                                <input type="number" step="0.01" min="0" name="deduction_{{ row.farmer.pk }}"
+                                    value="{{ row.approved_advance_deduction|stringformat:'.2f' }}"
+                                    max="{% if row.gross_milk_earnings < row.outstanding_advance_balance %}{{ row.gross_milk_earnings|stringformat:'.2f' }}{% else %}{{ row.outstanding_advance_balance|stringformat:'.2f' }}{% endif %}"
+                                    oninput="recalcSettlementRow(this)" {% if not can_manage_finance or period_is_settled or row.outstanding_advance_balance <= 0 %}readonly{% endif %}
+                                    class="w-28 text-right font-mono rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 focus:border-[#ff6b2b] focus:outline-none read-only:bg-slate-50 read-only:text-slate-400 js-ded-input">
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                {% if row.is_locked %}
+                                <span class="font-mono font-bold text-slate-700 js-other-locked"
+                                    data-val="{{ row.other_deductions|stringformat:'.2f' }}">{{ row.other_deductions|floatformat:0|intcomma }}</span>
+                                <span class="block text-[10px] text-slate-400">Locked</span>
+                                {% else %}
+                                <input type="number" step="0.01" min="0" name="other_deduction_{{ row.farmer.pk }}"
+                                    value="{{ row.other_deductions|stringformat:'.2f' }}"
+                                    oninput="recalcSettlementRow(this)" {% if not can_manage_finance or period_is_settled %}readonly{% endif %}
+                                    class="w-28 text-right font-mono rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 focus:border-[#ff6b2b] focus:outline-none read-only:bg-slate-50 read-only:text-slate-400 js-other-input">
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-extrabold text-emerald-700 js-net">{{ row.estimated_net_payable|floatformat:0|intcomma }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-10 text-center text-slate-400">No milk collections recorded
+                                in this period yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if preview_rows %}
+                    <tfoot>
+                        <tr class="bg-slate-50 font-mono text-xs font-extrabold text-slate-800">
+                            <td class="px-4 py-3 font-sans">Totals</td>
+                            <td class="px-4 py-3 text-right">{{ preview_total_litres|intcomma }}</td>
+                            <td></td>
+                            <td class="px-4 py-3 text-right">{{ preview_total_gross|floatformat:0|intcomma }}</td>
+                            <td></td>
+                            <td id="preview-total-deduction" class="px-4 py-3 text-right">{{ preview_total_deduction|floatformat:0|intcomma }}</td>
+                            <td id="preview-total-other-deduction" class="px-4 py-3 text-right">{{ preview_total_other_deduction|floatformat:0|intcomma }}</td>
+                            <td id="preview-total-net" class="px-4 py-3 text-right text-emerald-700">{{ preview_total_net|floatformat:0|intcomma }}</td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+            {% if can_manage_finance and preview_rows %}
+            <div class="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-[11px] text-slate-500">Re-running refreshes unpaid settlements and reverses their
+                    previous milk deductions. Settlements with payments are left untouched.</p>
+                {% if period_is_settled %}
+                <span class="text-xs font-bold text-slate-500">Period is SETTLED — batch run disabled.</span>
+                {% else %}
+                <button type="submit"
+                    class="inline-flex items-center rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                    Generate / Lock Period Settlements
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Settlements Register -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Settlements Register — {{ selected_period.name }}</h3>
+                <p class="text-xs text-slate-400">Record individual or bulk Cash / Mobile Money payouts, export CSV
+                    payroll sheets, and batch-print farmer payslips.</p>
+            </div>
+            {% if settlements %}
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{% url 'finance:settlement_export_csv' selected_period.pk %}"
+                    class="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition">
+                    ⬇ Export All CSV
+                </a>
+                <a href="{% url 'finance:settlement_export_csv' selected_period.pk %}?method=MOBILE_MONEY"
+                    class="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition">
+                    ⬇ MoMo CSV
+                </a>
+                <a href="{% url 'finance:settlement_export_csv' selected_period.pk %}?method=CASH"
+                    class="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition">
+                    ⬇ Cash CSV
+                </a>
+                <a href="{% url 'finance:settlement_print_all_payslips' selected_period.pk %}" target="_blank"
+                    class="rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 text-xs font-bold transition">
+                    🖨 Print All Payslips
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if can_manage_finance and unpaid_settlements_count > 0 %}
+        <!-- 1-Click Bulk Payout Bar -->
+        <form id="bulk-pay-form" method="post" action="{% url 'finance:settlement_bulk_pay' selected_period.pk %}"
+            hx-post="{% url 'finance:settlement_bulk_pay' selected_period.pk %}" hx-target="#settlement-section"
+            hx-swap="outerHTML"
+            hx-confirm="Execute bulk payout for the selected unpaid settlements in {{ selected_period.name }}?"
+            class="px-6 py-3.5 bg-orange-50/70 border-b border-orange-200/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+            {% csrf_token %}
+            <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[#ff6b2b] text-white text-[10px] font-extrabold uppercase">Bulk
+                    Payout</span>
+                <span class="font-bold text-slate-800">{{ unpaid_settlements_count }} unpaid settlement{{ unpaid_settlements_count|pluralize }} (UGX {{ reg_total_balance|floatformat:0|intcomma }}
+                    due)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select name="payment_mode"
+                    class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800">
+                    <option value="ALL">Pay All Unpaid (or Checked)</option>
+                    <option value="MOBILE_MONEY">Mobile Money Farmers Only (UGX {{ momo_unpaid_balance|floatformat:0|intcomma }})</option>
+                    <option value="CASH">Cash Farmers Only (UGX {{ cash_unpaid_balance|floatformat:0|intcomma }})
+                    </option>
+                </select>
+                <input type="date" name="payment_date" value="{{ today_iso }}"
+                    class="font-mono rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800">
+                <input type="text" name="transaction_reference" placeholder="Batch Ref (e.g. MOMO-BATCH-01)"
+                    class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 w-48">
+                <button type="submit"
+                    class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] text-white px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                    Execute Bulk Payout
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr
+                        class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-3 py-3 w-8 text-center">
+                            {% if can_manage_finance and unpaid_settlements_count > 0 %}
+                            <input type="checkbox" title="Select all unpaid"
+                                onclick="toggleAllSettlementCheckboxes(this)" class="rounded border-slate-300">
+                            {% endif %}
+                        </th>
+                        <th class="px-4 py-3">Settlement #</th>
+                        <th class="px-4 py-3">Farmer</th>
+                        <th class="px-4 py-3">Pay Via</th>
+                        <th class="px-4 py-3 text-right">Gross</th>
+                        <th class="px-4 py-3 text-right">Advance Ded.</th>
+                        <th class="px-4 py-3 text-right">Other Ded.</th>
+                        <th class="px-4 py-3 text-right">Net Payable</th>
+                        <th class="px-4 py-3 text-right">Paid</th>
+                        <th class="px-4 py-3 text-right">Balance</th>
+                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for s in settlements %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-3 py-3 text-center">
+                            {% if can_manage_finance and s.balance_payable > 0 %}
+                            <input type="checkbox" name="settlement_ids" value="{{ s.pk }}" form="bulk-pay-form"
+                                class="rounded border-slate-300 js-stl-check">
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{ s.settlement_no }}</td>
+                        <td class="px-4 py-3">
+                            <a href="{% url 'partners:farmer_detail' s.farmer.pk %}"
+                                class="font-bold text-slate-800 hover:text-[#ff6b2b]">{{ s.farmer.full_name }}</a>
+                            <span class="block text-[10px] font-mono text-slate-400">{{ s.farmer.farmer_code }} · {{ s.total_litres|intcomma }} L</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">
+                            {{ s.farmer.get_payment_preference_display }}
+                            {% if s.farmer.mobile_money_number %}<span
+                                class="block text-[10px] font-mono text-slate-400">{{ s.farmer.mobile_money_number }}</span>{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700">{{ s.gross_milk_earnings|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-[#ff6b2b]">{% if s.advance_deducted > 0 %}−{{ s.advance_deducted|floatformat:0|intcomma }}{% else %}0{% endif %}</td>
+                        <td class="px-4 py-3 text-right font-mono text-amber-700">{% if s.other_deductions > 0 %}−{{ s.other_deductions|floatformat:0|intcomma }}{% else %}0{% endif %}</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">{{ s.net_payable|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-emerald-700">{{ s.amount_paid|floatformat:0|intcomma }}</td>
+                        <td
+                            class="px-4 py-3 text-right font-mono font-bold {% if s.balance_payable > 0 %}text-rose-600{% else %}text-slate-400{% endif %}">
+                            {{ s.balance_payable|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-center">
+                            {% if s.payment_status == 'PAID' %}
+                            <span
+                                class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Paid</span>
+                            {% elif s.payment_status == 'PARTIALLY_PAID' %}
+                            <span
+                                class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">Partially
+                                Paid</span>
+                            {% else %}
+                            <span
+                                class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Unpaid</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            {% if can_manage_finance and s.balance_payable > 0 %}
+                            <button type="button"
+                                onclick="openPayModal('{% url 'finance:settlement_pay' s.pk %}', '{{ s.settlement_no }}', '{{ s.farmer.full_name|escapejs }}', '{{ s.balance_payable|stringformat:'.2f' }}', '{{ s.farmer.payment_preference }}', '{{ s.farmer.mobile_money_number|escapejs }}')"
+                                class="rounded-lg bg-slate-900 hover:bg-slate-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer">
+                                Record Payment
+                            </button>
+                            {% endif %}
+                            <a href="{% url 'finance:settlement_payslip' s.pk %}" target="_blank"
+                                class="ml-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 text-[11px] font-bold transition">Payslip</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="12" class="px-4 py-10 text-center text-slate-400">No settlements generated for this
+                            period yet. Review the preview above and run the batch.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Module 6: Transporter 15-Day Route Commission Settlements -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div
+            class="px-6 py-4 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Transporter 15-Day Route Commission Settlements</h3>
+                <p class="text-xs text-slate-500">Aggregates routed milk collections by transporter ({{ trn_total_litres|intcomma }} L transported · Gross Commission UGX {{ trn_total_gross|floatformat:0|intcomma }}).</p>
+            </div>
+            <div class="text-xs font-mono text-slate-600">
+                Net Due: <strong class="text-slate-900">UGX {{ trn_total_net|floatformat:0|intcomma }}</strong> · Paid:
+                <strong class="text-emerald-700">UGX {{ trn_total_paid|floatformat:0|intcomma }}</strong> · Balance:
+                <strong class="text-[#ff6b2b]">UGX {{ trn_total_balance|floatformat:0|intcomma }}</strong>
+            </div>
+        </div>
+
+        <form method="post" action="{% url 'finance:transporter_settlement_generate' selected_period.pk %}"
+            hx-post="{% url 'finance:transporter_settlement_generate' selected_period.pk %}"
+            hx-target="#settlement-section" hx-swap="outerHTML">
+            {% csrf_token %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-xs">
+                    <thead>
+                        <tr
+                            class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                            <th class="px-4 py-3">Settlement #</th>
+                            <th class="px-4 py-3">Transporter / Route</th>
+                            <th class="px-4 py-3 text-right">Deliveries</th>
+                            <th class="px-4 py-3 text-right">Litres Transported</th>
+                            <th class="px-4 py-3 text-right">Rate (UGX/L)</th>
+                            <th class="px-4 py-3 text-right">Gross Comm.</th>
+                            <th class="px-4 py-3 text-right">Penalties / Ded.</th>
+                            <th class="px-4 py-3 text-right">Net Payable</th>
+                            <th class="px-4 py-3 text-right">Paid</th>
+                            <th class="px-4 py-3 text-right">Balance</th>
+                            <th class="px-4 py-3 text-center">Status</th>
+                            <th class="px-4 py-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for tr in transporter_preview_rows %}
+                        <tr class="hover:bg-slate-50/80 transition">
+                            <td class="px-4 py-3 font-mono font-bold text-slate-700">{% if tr.existing_settlement %}{{ tr.existing_settlement.settlement_no }}{% else %}<span
+                                    class="text-slate-400">Draft</span>{% endif %}</td>
+                            <td class="px-4 py-3">
+                                <span class="font-bold text-slate-800">{{ tr.transporter.full_name }}</span>
+                                <span class="block text-[10px] font-mono text-slate-400">{{ tr.transporter.transporter_code }} · {{ tr.transporter.route_or_zone|default:"Route" }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono text-slate-700">{{ tr.total_deliveries_count }}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ tr.total_litres_transported|intcomma }} L</td>
+                            <td class="px-4 py-3 text-right font-mono text-slate-600">
+                                {{ tr.commission_per_litre_snapshot|floatformat:0|intcomma }}
+                                {% if tr.total_shortage_litres > 0 %}
+                                <span class="block text-[10px] text-rose-600 font-bold">Shortage: −{{ tr.total_shortage_litres|intcomma }} L</span>
+                                {% elif tr.total_excess_litres > 0 %}
+                                <span class="block text-[10px] text-emerald-700 font-bold">Excess: +{{ tr.total_excess_litres|intcomma }} L</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ tr.gross_commission|floatformat:0|intcomma }}</td>
+                            <td class="px-4 py-3 text-right">
+                                {% if tr.is_locked %}
+                                <span class="font-mono font-bold text-rose-600">{{ tr.deductions_or_penalties|floatformat:0|intcomma }}</span>
+                                {% else %}
+                                <input type="number" step="0.01" min="0"
+                                    max="{{ tr.gross_commission|stringformat:'.2f' }}"
+                                    name="trn_penalty_{{ tr.transporter.pk }}"
+                                    value="{{ tr.deductions_or_penalties|stringformat:'.2f' }}" {% if not can_manage_finance or period_is_settled %}readonly{% endif %}
+                                    class="w-24 text-right font-mono rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 focus:border-[#ff6b2b] focus:outline-none">
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-extrabold text-emerald-700">{% if tr.existing_settlement %}{{ tr.existing_settlement.net_payable|floatformat:0|intcomma }}{% else %}{{ tr.net_payable|floatformat:0|intcomma }}{% endif %}</td>
+                            <td class="px-4 py-3 text-right font-mono text-emerald-700">{% if tr.existing_settlement %}{{ tr.existing_settlement.amount_paid|floatformat:0|intcomma }}{% else %}0{% endif %}
+                            </td>
+                            <td
+                                class="px-4 py-3 text-right font-mono font-bold {% if tr.existing_settlement and tr.existing_settlement.balance_payable > 0 %}text-rose-600{% else %}text-slate-400{% endif %}">
+                                {% if tr.existing_settlement %}{{ tr.existing_settlement.balance_payable|floatformat:0|intcomma }}{% else %}{{ tr.net_payable|floatformat:0|intcomma }}{% endif %}</td>
+                            <td class="px-4 py-3 text-center">
+                                {% if tr.existing_settlement %}
+                                {% if tr.existing_settlement.payment_status == 'PAID' %}
+                                <span
+                                    class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">Paid</span>
+                                {% elif tr.existing_settlement.payment_status == 'PARTIALLY_PAID' %}
+                                <span
+                                    class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">Partial</span>
+                                {% else %}
+                                <span
+                                    class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Unpaid</span>
+                                {% endif %}
+                                {% else %}
+                                <span
+                                    class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600">Preview</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                {% if can_manage_finance and tr.existing_settlement and tr.existing_settlement.balance_payable > 0 %}
+                                <button type="button"
+                                    onclick="openTransporterPayModal('{% url 'finance:transporter_settlement_pay' tr.existing_settlement.pk %}', '{{ tr.existing_settlement.settlement_no }}', '{{ tr.transporter.full_name|escapejs }}', '{{ tr.existing_settlement.balance_payable|stringformat:'.2f' }}')"
+                                    class="rounded-lg bg-slate-900 hover:bg-slate-700 text-white px-2.5 py-1 text-[11px] font-bold transition cursor-pointer">
+                                    Pay Commission
+                                </button>
+                                {% else %}
+                                <span class="text-slate-300">—</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="12" class="px-4 py-8 text-center text-slate-400">No routed transporter milk
+                                collections in this period.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if can_manage_finance and transporter_preview_rows and not period_is_settled %}
+            <div class="px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                <span class="text-[11px] text-slate-500">Enter any spillage/spoilage penalties above before generating
+                    transporter commission statements.</span>
+                <button type="submit"
+                    class="rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition cursor-pointer">
+                    Generate / Refresh Transporter Commissions
+                </button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if can_manage_finance %}
+    <!-- Record Payment Modal -->
+    <div id="settlement-pay-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Record Payment — <span id="pay-settlement-no"
+                            class="font-mono text-[#ff6b2b]"></span></h3>
+                    <p class="text-[11px] text-slate-400"><span id="pay-farmer-name"></span> · Balance due: UGX <span
+                            id="pay-balance" class="font-mono"></span></p>
+                </div>
+                <button type="button" onclick="document.getElementById('settlement-pay-modal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form id="settlement-pay-form" method="post" action="#" hx-post="#" hx-target="#settlement-section"
+                hx-swap="outerHTML" class="p-6 space-y-4">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payment
+                            Date *</label>
+                        {{ pay_form.payment_date }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Amount
+                            (UGX) *</label>
+                        {{ pay_form.amount_paid }}
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Method
+                            *</label>
+                        {{ pay_form.payment_method }}
+                    </div>
+                    <div>
+                        <label
+                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Transaction
+                            Ref</label>
+                        {{ pay_form.transaction_reference }}
+                    </div>
+                    <div class="sm:col-span-2 bg-amber-50/70 border border-amber-200/80 rounded-lg p-3">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-amber-900 mb-1">
+                            Additional Advance Chop / Recovery (UGX — Auto-Reduces Outstanding Advance)
+                        </label>
+                        <input type="number" name="advance_chop_amount" id="pay-advance-chop" value="0" min="0" step="100"
+                            class="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-mono font-bold text-amber-900 focus:border-[#ff6b2b] focus:outline-none">
+                        <p class="text-[10px] text-amber-700 mt-1">
+                            Any amount entered here is immediately chopped from this settlement and automatically reduces the farmer's open advance balance.
+                        </p>
+                    </div>
+                </div>
+                <p id="pay-momo-hint" class="hidden text-[11px] text-slate-500">Farmer prefers Mobile Money: <strong
+                        id="pay-momo-number" class="font-mono"></strong></p>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button"
+                        onclick="document.getElementById('settlement-pay-modal').classList.add('hidden')"
+                        class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit"
+                        class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Save
+                        Payment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Transporter Commission Payment Modal -->
+    <div id="transporter-pay-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Pay Transporter Commission — <span id="trn-pay-no"
+                            class="font-mono text-[#ff6b2b]"></span></h3>
+                    <p class="text-[11px] text-slate-400"><span id="trn-pay-name"></span> · Balance: UGX <span
+                            id="trn-pay-balance" class="font-mono"></span></p>
+                </div>
+                <button type="button" onclick="document.getElementById('transporter-pay-modal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form id="transporter-pay-form" method="post" action="#" hx-post="#" hx-target="#settlement-section"
+                hx-swap="outerHTML" class="p-6 space-y-4">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payment
+                            Date *</label>
+                        <input type="date" name="payment_date" value="{{ today_iso }}" required
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Amount
+                            Paid (UGX) *</label>
+                        <input type="number" step="0.01" min="1" name="amount_paid" id="trn-pay-amount" required
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payment
+                        Reference</label>
+                    <input type="text" name="payment_reference" placeholder="Cash Voucher / MoMo TXN ID"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button"
+                        onclick="document.getElementById('transporter-pay-modal').classList.add('hidden')"
+                        class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit"
+                        class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer">Save
+                        Commission Payout</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="bg-white rounded-xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">
+        No 15-day settlement period configured yet. Open one from the Dashboard settings first.
+    </div>
+    {% endif %}
+
+    <script>
+        function recalcSettlementRow(input) {
+            var row = input.closest('tr');
+            var gross = parseFloat(row.dataset.gross) || 0;
+            var maxAdv = parseFloat(row.dataset.max) || 0;
+            var dedInput = row.querySelector('.js-ded-input');
+            var otherInput = row.querySelector('.js-other-input');
+            var ded = dedInput ? (parseFloat(dedInput.value) || 0) : 0;
+            if (ded < 0) { ded = 0; if (dedInput) dedInput.value = '0.00'; }
+            if (ded > maxAdv) { ded = maxAdv; if (dedInput) dedInput.value = maxAdv.toFixed(2); }
+            var maxOther = Math.max(0, gross - ded);
+            var other = otherInput ? (parseFloat(otherInput.value) || 0) : 0;
+            if (other < 0) { other = 0; if (otherInput) otherInput.value = '0.00'; }
+            if (other > maxOther) { other = maxOther; if (otherInput) otherInput.value = maxOther.toFixed(2); }
+            var net = Math.max(0, gross - ded - other);
+            row.querySelector('.js-net').textContent = Math.round(net).toLocaleString();
+
+            var totalDed = 0, totalOther = 0, totalNet = 0;
+            document.querySelectorAll('.js-preview-row').forEach(function (r) {
+                var rGross = parseFloat(r.dataset.gross) || 0;
+                var dIn = r.querySelector('.js-ded-input');
+                var dLock = r.querySelector('.js-ded-locked');
+                var oIn = r.querySelector('.js-other-input');
+                var oLock = r.querySelector('.js-other-locked');
+                var dVal = dIn ? (parseFloat(dIn.value) || 0) : (dLock ? (parseFloat(dLock.dataset.val) || 0) : 0);
+                var oVal = oIn ? (parseFloat(oIn.value) || 0) : (oLock ? (parseFloat(oLock.dataset.val) || 0) : 0);
+                totalDed += dVal;
+                totalOther += oVal;
+                totalNet += Math.max(0, rGross - dVal - oVal);
+            });
+            var elDed = document.getElementById('preview-total-deduction');
+            var elOther = document.getElementById('preview-total-other-deduction');
+            var elNet = document.getElementById('preview-total-net');
+            if (elDed) elDed.textContent = Math.round(totalDed).toLocaleString();
+            if (elOther) elOther.textContent = Math.round(totalOther).toLocaleString();
+            if (elNet) elNet.textContent = Math.round(totalNet).toLocaleString();
+        }
+        function toggleAllSettlementCheckboxes(master) {
+            document.querySelectorAll('.js-stl-check').forEach(function (cb) {
+                cb.checked = master.checked;
+            });
+        }
+        function setBatchPricingScope(scope) {
+            var scopeInput = document.getElementById('bp-pricing-scope');
+            var tabGeneral = document.getElementById('bp-tab-general');
+            var tabSpecific = document.getElementById('bp-tab-specific');
+            var specificPanel = document.getElementById('bp-specific-farmers-panel');
+            var helperText = document.getElementById('bp-helper-text');
+            var submitBtn = document.getElementById('bp-submit-btn');
+            if (scopeInput) scopeInput.value = scope;
+            if (scope === 'SPECIFIC') {
+                if (tabSpecific) tabSpecific.className = 'rounded-lg bg-[#0e1726] text-white px-4 py-2.5 text-left transition cursor-pointer';
+                if (tabGeneral) tabGeneral.className = 'rounded-lg bg-transparent text-slate-700 hover:bg-white/80 px-4 py-2.5 text-left transition cursor-pointer';
+                if (specificPanel) specificPanel.classList.remove('hidden');
+                if (helperText) helperText.innerHTML = '<strong>Step 2 (Specific / Negotiated Mode):</strong> Applies this custom buying price ONLY to the checked or filtered farmers above.';
+                if (submitBtn) submitBtn.textContent = 'Apply Negotiated Price to Filtered / Checked Farmers';
+            } else {
+                if (tabGeneral) tabGeneral.className = 'rounded-lg bg-[#0e1726] text-white px-4 py-2.5 text-left transition cursor-pointer';
+                if (tabSpecific) tabSpecific.className = 'rounded-lg bg-transparent text-slate-700 hover:bg-white/80 px-4 py-2.5 text-left transition cursor-pointer';
+                if (specificPanel) specificPanel.classList.add('hidden');
+                if (helperText) helperText.innerHTML = '<strong>Step 1 (General Mode):</strong> Prices all unpaid farmers in the selected date window. After setting the general rate, switch to <strong>Step 2</strong> to filter small or negotiated farmers.';
+                if (submitBtn) submitBtn.textContent = 'Apply General Price to Date Window';
+            }
+        }
+        function filterSettlementBatchFarmers() {
+            var q = (document.getElementById('bp-farmer-search') ? document.getElementById('bp-farmer-search').value : '').toLowerCase().trim();
+            var village = (document.getElementById('bp-village-input') ? document.getElementById('bp-village-input').value : '').toLowerCase().trim();
+            var route = (document.getElementById('bp-transporter-select') ? document.getElementById('bp-transporter-select').value : '').trim();
+            var maxLRaw = document.getElementById('bp-max-litres') ? document.getElementById('bp-max-litres').value.trim() : '';
+            var minLRaw = document.getElementById('bp-min-litres') ? document.getElementById('bp-min-litres').value.trim() : '';
+            var maxL = maxLRaw !== '' ? parseFloat(maxLRaw) : null;
+            var minL = minLRaw !== '' ? parseFloat(minLRaw) : null;
+            document.querySelectorAll('.bp-farmer-item').forEach(function (item) {
+                var s = (item.dataset.search || '').toLowerCase();
+                var v = (item.dataset.village || '').toLowerCase();
+                var r = item.dataset.route || '';
+                var l = parseFloat(item.dataset.litres || '0') || 0;
+                var show = true;
+                if (q && s.indexOf(q) === -1) show = false;
+                if (village && v.indexOf(village) === -1) show = false;
+                if (route && r !== route) show = false;
+                if (maxL !== null && !isNaN(maxL) && l > maxL) show = false;
+                if (minL !== null && !isNaN(minL) && l < minL) show = false;
+                item.style.display = show ? '' : 'none';
+            });
+        }
+        function toggleVisibleBatchFarmers(checked) {
+            document.querySelectorAll('.bp-farmer-item').forEach(function (item) {
+                if (!checked || item.style.display !== 'none') {
+                    var cb = item.querySelector('.batch-farmer-checkbox');
+                    if (cb) cb.checked = checked;
+                }
+            });
+        }
+        function selectSingleFarmerForNegotiatedPrice(farmerId) {
+            var drawer = document.getElementById('period-pricing-drawer');
+            if (drawer) drawer.open = true;
+            setBatchPricingScope('SPECIFIC');
+            document.querySelectorAll('.batch-farmer-checkbox').forEach(function (cb) {
+                cb.checked = (cb.value === String(farmerId));
+            });
+            var priceInput = document.getElementById('bp-price-input');
+            if (priceInput) {
+                priceInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                priceInput.focus();
+                priceInput.select();
+            }
+        }
+        function openPayModal(url, settlementNo, farmerName, balance, preference, momoNumber) {
+            var form = document.getElementById('settlement-pay-form');
+            form.setAttribute('action', url);
+            form.setAttribute('hx-post', url);
+            if (window.htmx) { htmx.process(form); }
+            document.getElementById('pay-settlement-no').textContent = settlementNo;
+            document.getElementById('pay-farmer-name').textContent = farmerName;
+            document.getElementById('pay-balance').textContent = Number(balance).toLocaleString();
+            var amount = form.querySelector('input[name="amount_paid"]');
+            if (amount) { amount.value = balance; amount.max = balance; }
+            var method = form.querySelector('select[name="payment_method"]');
+            if (method && preference) { method.value = preference; }
+            var hint = document.getElementById('pay-momo-hint');
+            if (preference === 'MOBILE_MONEY' && momoNumber) {
+                document.getElementById('pay-momo-number').textContent = momoNumber;
+                hint.classList.remove('hidden');
+            } else { hint.classList.add('hidden'); }
+            document.getElementById('settlement-pay-modal').classList.remove('hidden');
+        }
+        function openTransporterPayModal(url, stlNo, trnName, balance) {
+            var form = document.getElementById('transporter-pay-form');
+            form.setAttribute('action', url);
+            form.setAttribute('hx-post', url);
+            if (window.htmx) { htmx.process(form); }
+            document.getElementById('trn-pay-no').textContent = stlNo;
+            document.getElementById('trn-pay-name').textContent = trnName;
+            document.getElementById('trn-pay-balance').textContent = Number(balance).toLocaleString();
+            var amt = document.getElementById('trn-pay-amount');
+            if (amt) { amt.value = balance; amt.max = balance; }
+            document.getElementById('transporter-pay-modal').classList.remove('hidden');
+        }
+    </script>
+</div>

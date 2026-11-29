@@ -1,0 +1,315 @@
+{% load humanize %}
+<div id="pnl-section" class="space-y-6">
+    {% include "core/partials/messages.html" %}
+
+    <!-- Period & Branch Selector + Export/Print Toolbar -->
+    <div class="no-print bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-base font-extrabold text-slate-900">15-Day Period Profit &amp; Loss (P&amp;L) &amp; Unit Economics</h2>
+            <p class="text-xs text-slate-500">Gross income from receiving processors less farmer milk payables, transporter commissions, staff salaries, and operational expenses.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <form method="get" action="{% url 'reports:pnl_report' %}"
+                hx-get="{% url 'reports:pnl_report' %}" hx-target="#pnl-section" hx-swap="outerHTML" hx-trigger="change"
+                class="flex flex-wrap items-center gap-2">
+                <select name="branch"
+                    class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="ALL" {% if not selected_branch %}selected{% endif %}>All Branches (Consolidated)</option>
+                    {% for b in all_branches %}
+                    <option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.branch_code }} — {{ b.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="period"
+                    class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#ff6b2b] focus:outline-none">
+                    {% for p in all_periods %}
+                    <option value="{{ p.pk }}" {% if selected_period and p.pk == selected_period.pk %}selected{% endif %}>
+                        {{ p.name }} ({{ p.start_date|date:"M d" }}–{{ p.end_date|date:"M d, Y" }}) · {{ p.get_status_display }}
+                    </option>
+                    {% empty %}
+                    <option value="">No periods configured</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% if selected_period %}
+            <a href="{% url 'reports:pnl_export_csv' selected_period.pk %}"
+                class="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-2 text-xs font-bold transition">
+                ⬇ Export P&amp;L CSV
+            </a>
+            <button type="button" onclick="window.print()"
+                class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] text-white px-3.5 py-2 text-xs font-bold shadow-xs transition cursor-pointer">
+                🖨 Print Statement
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if pnl %}
+    <!-- Top Executive KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Gross Processor Income</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Invoiced</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span class="text-sm text-slate-400">UGX</span> {{ pnl.sales_revenue|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ pnl.accepted_litres|intcomma }} L accepted · Avg UGX {{ pnl.avg_selling_rate|floatformat:0|intcomma }}/L</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Payable to Farmers</span>
+                <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-bold">{{ pnl.collections_count }} Deliveries</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span class="text-sm text-slate-400">UGX</span> {{ pnl.farmer_milk_cost|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">{{ pnl.collected_litres|intcomma }} L collected · Avg UGX {{ pnl.avg_buying_rate|floatformat:0|intcomma }}/L</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">3. All Expenses Incurred</span>
+                <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10px] font-bold">Comm + Staff + OpEx</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-rose-600"><span class="text-sm text-slate-400">UGX</span> {{ pnl.total_all_expenses|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Comm: {{ pnl.transporter_commissions|floatformat:0|intcomma }} · Staff: {{ pnl.staff_salaries_expense|floatformat:0|intcomma }} · OpEx: {{ pnl.operational_expenses|floatformat:0|intcomma }}</p>
+        </div>
+
+        <div class="bg-[#0e1726] rounded-xl p-5 text-white shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">4. Net Operating Profit</span>
+                <span class="px-2 py-0.5 rounded-md {% if pnl.is_profitable %}bg-emerald-500/20 text-emerald-300{% else %}bg-rose-500/20 text-rose-300{% endif %} text-[10px] font-bold">{{ pnl.net_margin_pct|floatformat:1 }}% Margin</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono {% if pnl.is_profitable %}text-[#2ecc71]{% else %}text-rose-400{% endif %}"><span class="text-sm text-slate-400">UGX</span> {{ pnl.net_operating_profit|floatformat:0|intcomma }}</p>
+            <p class="mt-1 text-[11px] text-slate-400">Gross Margin UGX {{ pnl.gross_margin|floatformat:0|intcomma }} · Net UGX {{ pnl.net_profit_per_litre|floatformat:0|intcomma }}/L</p>
+        </div>
+    </div>
+
+    <!-- Main Expanded P&L Statement + Volume & Shrinkage Mass-Balance Split -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 7 Cols: Expanded 5-Part Income Statement -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Expanded Income Statement — {{ selected_period.name }}</h3>
+                    <p class="text-[11px] text-slate-400">{% if selected_branch %}{{ selected_branch.branch_code }} ({{ selected_branch.name }}){% else %}All Branches Consolidated{% endif %} · {{ selected_period.start_date|date:"d M Y" }} to {{ selected_period.end_date|date:"d M Y" }}</p>
+                </div>
+                <span class="font-mono text-xs text-[#ff6b2b] font-bold">UGX</span>
+            </div>
+
+            <div class="p-6 space-y-4 text-xs">
+                <!-- Section 1: Gross Income from Receiving Companies -->
+                <div class="space-y-1.5 border-b border-slate-100 pb-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="font-extrabold text-slate-900">1. Gross Income from Receiving Companies (Processors)</span>
+                            <span class="block text-[11px] text-slate-400">{{ pnl.accepted_litres|intcomma }} L accepted across {{ pnl.loadings_count }} tanker dispatch{{ pnl.loadings_count|pluralize:"es" }}</span>
+                        </div>
+                        <span class="font-mono font-extrabold text-sm text-emerald-700">{{ pnl.sales_revenue|floatformat:0|intcomma }}</span>
+                    </div>
+                    {% for pb in pnl.processor_breakdown %}
+                    <div class="flex items-center justify-between pl-4 text-[11px] text-slate-600 font-mono">
+                        <span class="font-sans">• {{ pb.company.company_name }} ({{ pb.accepted_litres|intcomma }} L accepted @ UGX {{ pb.selling_price_per_litre|floatformat:0|intcomma }}/L)</span>
+                        <span class="font-bold text-slate-800">{{ pb.gross_revenue|floatformat:0|intcomma }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Section 2: Less Payable Amount to Farmers -->
+                <div class="space-y-1.5 border-b border-slate-100 pb-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="font-extrabold text-slate-800">2. Less: Payable Amount to Farmers (Milk Purchases)</span>
+                            <span class="block text-[11px] text-slate-400">{{ pnl.collected_litres|intcomma }} L collected across {{ pnl.collections_count }} weigh-in{{ pnl.collections_count|pluralize }} (Avg UGX {{ pnl.avg_buying_rate|floatformat:0|intcomma }}/L)</span>
+                        </div>
+                        <span class="font-mono font-bold text-sm text-rose-600">({{ pnl.farmer_milk_cost|floatformat:0|intcomma }})</span>
+                    </div>
+                    {% for tr in pnl.farmer_price_tiers %}
+                    <div class="flex items-center justify-between pl-4 text-[11px] text-slate-600 font-mono">
+                        <span class="font-sans">• {{ tr.litres|intcomma }} L ({{ tr.deliveries }} weigh-in{{ tr.deliveries|pluralize }}) @ UGX {{ tr.unit_price|floatformat:0|intcomma }}/L</span>
+                        <span>({{ tr.gross_payable|floatformat:0|intcomma }})</span>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Section 3: Gross Trading Margin -->
+                <div class="flex items-center justify-between py-2.5 px-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                    <div>
+                        <span class="font-extrabold text-slate-900">3. Gross Trading Margin (Gross Income − Farmer Payables)</span>
+                        <span class="block text-[11px] text-slate-500">Unit Gross Spread: UGX {{ pnl.gross_margin_per_litre|floatformat:0|intcomma }} / L</span>
+                    </div>
+                    <span class="font-mono font-extrabold text-sm {% if pnl.gross_margin >= 0 %}text-emerald-700{% else %}text-rose-600{% endif %}">{{ pnl.gross_margin|floatformat:0|intcomma }}</span>
+                </div>
+
+                <!-- Section 4: Less All Expenses Incurred -->
+                <div class="space-y-2 border-b border-slate-100 pb-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-slate-800">4. Less: All Expenses Incurred</span>
+                        <span class="font-mono font-extrabold text-sm text-rose-600">({{ pnl.total_all_expenses|floatformat:0|intcomma }})</span>
+                    </div>
+
+                    <div class="pl-4 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-700">4A. Transporter Route Commissions (Net of Shortage Recoveries)</span>
+                            <span class="font-mono font-bold text-amber-700">({{ pnl.transporter_commissions|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% for tb in pnl.transporter_breakdown %}
+                        <div class="flex items-center justify-between pl-3 text-[11px] text-slate-500 font-mono">
+                            <span class="font-sans">• {{ tb.transporter.full_name }} ({{ tb.litres|intcomma }} L @ {{ tb.rate|floatformat:0 }}/L{% if tb.shortage_deduction > 0 %} − Shortage UGX {{ tb.shortage_deduction|floatformat:0|intcomma }}{% endif %})</span>
+                            <span>({{ tb.amount|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% endfor %}
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="font-bold text-slate-700">4B. Staff Salaries &amp; Wages ({{ pnl.staff_breakdown|length }} Staff)</span>
+                            <span class="font-mono font-bold text-indigo-700">({{ pnl.staff_salaries_expense|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% for sb in pnl.staff_breakdown %}
+                        <div class="flex items-center justify-between pl-3 text-[11px] text-slate-500 font-mono">
+                            <span class="font-sans">• {{ sb.staff_member.full_name }} ({{ sb.staff_member.role }})</span>
+                            <span>({{ sb.gross_salary|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% endfor %}
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="font-bold text-slate-700">4C. Centre Operational Expenses ({{ pnl.expense_breakdown|length }} Categories)</span>
+                            <span class="font-mono font-bold text-rose-600">({{ pnl.operational_expenses|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% for cat in pnl.expense_breakdown %}
+                        <div class="flex items-center justify-between pl-3 text-[11px] text-slate-500 font-mono">
+                            <span class="font-sans">• {{ cat.category_label }} ({{ cat.count }})</span>
+                            <span>({{ cat.amount|floatformat:0|intcomma }})</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Section 5: Net Operating Profit -->
+                <div class="flex items-center justify-between py-3.5 px-4 rounded-xl bg-[#0e1726] text-white">
+                    <div>
+                        <span class="font-extrabold text-sm">5. Net Centre Operating Profit / (Loss)</span>
+                        <span class="block text-[11px] text-slate-400">Net UGX {{ pnl.net_profit_per_litre|floatformat:0|intcomma }}/L · {{ pnl.net_margin_pct|floatformat:1 }}% of Sales Revenue</span>
+                    </div>
+                    <span class="font-mono font-extrabold text-lg {% if pnl.is_profitable %}text-[#2ecc71]{% else %}text-rose-400{% endif %}">UGX {{ pnl.net_operating_profit|floatformat:0|intcomma }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right 5 Cols: Volume & Shrinkage Mass-Balance + Quick Links -->
+        <div class="lg:col-span-5 space-y-6">
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Volume &amp; Shrinkage Summary</h3>
+                        <p class="text-xs text-slate-400">Cooler mass-balance &amp; processor weighbridge reconciliation</p>
+                    </div>
+                    <a href="{% url 'inventory:reconciliation_detail' %}?period={{ selected_period.pk }}" class="no-print text-[11px] font-bold text-[#ff6b2b] hover:underline">Audit Cooler →</a>
+                </div>
+                <div class="p-5 space-y-2.5 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Opening Cooler Stock</span>
+                        <span class="font-mono font-bold text-slate-900">{{ pnl.opening_stock_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">+ Farmer Milk Collected (Accepted)</span>
+                        <span class="font-mono font-bold text-sky-700">+{{ pnl.collected_litres|intcomma }} L</span>
+                    </div>
+                    {% if pnl.rejected_litres > 0 %}
+                    <div class="flex justify-between text-[11px] text-slate-400">
+                        <span>Rejected at Platform (Sour / Adulterated)</span>
+                        <span class="font-mono">{{ pnl.rejected_litres|intcomma }} L</span>
+                    </div>
+                    {% endif %}
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">− Tanker Dispatched (Loaded Out)</span>
+                        <span class="font-mono font-bold text-slate-900">−{{ pnl.loaded_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-600">Processor Accepted (Weighbridge)</span>
+                        <span class="font-mono font-bold text-emerald-700">{{ pnl.accepted_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between pt-2 border-t border-slate-100">
+                        <span class="font-semibold text-slate-700">Transit Loss (Loaded − Accepted)</span>
+                        <span class="font-mono font-bold {% if pnl.transit_loss_litres > 0 %}text-rose-600{% else %}text-slate-500{% endif %}">{{ pnl.transit_loss_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-semibold text-slate-700">Expected Closing Stock</span>
+                        <span class="font-mono font-bold text-slate-900">{{ pnl.expected_closing_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-semibold text-slate-700">Physical Dipstick Closing Stock</span>
+                        <span class="font-mono font-bold text-slate-900">{{ pnl.physical_closing_litres|intcomma }} L</span>
+                    </div>
+                    <div class="flex justify-between pt-2 border-t border-slate-100">
+                        <span class="font-extrabold text-slate-900">Cooler Variance (Physical − Expected)</span>
+                        <span class="font-mono font-extrabold {% if pnl.cooler_variance_litres < 0 %}text-rose-600{% else %}text-emerald-700{% endif %}">{{ pnl.cooler_variance_litres|intcomma }} L</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expense Breakdown by Category -->
+            <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-slate-900">Period Operational Expenses by Category</h3>
+                    <a href="{% url 'finance:expense_list' %}?period={{ selected_period.pk }}" class="no-print text-[11px] font-bold text-[#ff6b2b] hover:underline">Manage →</a>
+                </div>
+                <div class="p-5 space-y-2 text-xs">
+                    {% for cat in pnl.expense_breakdown %}
+                    <div class="flex items-center justify-between py-1 border-b border-slate-50">
+                        <span class="font-semibold text-slate-700">{{ cat.category_label }} <span class="text-slate-400">({{ cat.count }})</span></span>
+                        <span class="font-mono font-bold text-slate-900">UGX {{ cat.amount|floatformat:0|intcomma }}</span>
+                    </div>
+                    {% empty %}
+                    <p class="text-slate-400 text-center py-3">No operational expenses recorded for this period.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All-Periods Financial Comparison Table -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100">
+            <h3 class="text-sm font-extrabold text-slate-900">All 15-Day Periods Financial Comparison</h3>
+            <p class="text-xs text-slate-400">Historical comparison of milk volumes, gross trading spread, route commissions, staff salaries, operational expenses, and net centre profit.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">15-Day Period</th>
+                        <th class="px-4 py-3 text-right">Collected (L)</th>
+                        <th class="px-4 py-3 text-right">Accepted (L)</th>
+                        <th class="px-4 py-3 text-right">Sales Revenue</th>
+                        <th class="px-4 py-3 text-right">Farmer Milk Cost</th>
+                        <th class="px-4 py-3 text-right">Gross Margin</th>
+                        <th class="px-4 py-3 text-right">Commissions</th>
+                        <th class="px-4 py-3 text-right">Staff + OpEx</th>
+                        <th class="px-4 py-3 text-right">Net Profit</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for item in all_periods_pnl %}
+                    <tr class="hover:bg-slate-50/80 transition {% if selected_period and item.period.pk == selected_period.pk %}bg-orange-50/40{% endif %}">
+                        <td class="px-4 py-3">
+                            <a href="{% url 'reports:pnl_report' %}?period={{ item.period.pk }}" class="font-bold text-slate-900 hover:text-[#ff6b2b]">{{ item.period.name }}</a>
+                            <span class="block text-[10px] font-mono text-slate-400">{{ item.period.get_status_display }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700">{{ item.collected_litres|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700">{{ item.accepted_litres|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ item.sales_revenue|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-rose-600">{{ item.farmer_milk_cost|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">{{ item.gross_margin|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-amber-700">{{ item.transporter_commissions|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-rose-600">{{ item.operational_expenses|add:item.staff_salaries_expense|floatformat:0|intcomma }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold {% if item.is_profitable %}text-emerald-700{% else %}text-rose-600{% endif %}">{{ item.net_operating_profit|floatformat:0|intcomma }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl border border-slate-200/80 p-10 text-center text-slate-400 text-sm">
+        No settlement periods configured yet.
+    </div>
+    {% endif %}
+</div>

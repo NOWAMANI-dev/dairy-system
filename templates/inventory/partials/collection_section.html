@@ -1,0 +1,638 @@
+{%load humanize%}
+<div id="collection-section" class="space-y-6">
+    {%include "core/partials/messages.html"%}
+
+    <!-- Top Summary KPI Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Filtered Milk Intake</span>
+                <span
+                    class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">{{collection_count}}
+                    Weigh-ins</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900">{{filtered_litres|intcomma}} <span
+                    class="text-sm font-semibold text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-500">Morning: <strong
+                    class="font-mono text-slate-700">{{morning_litres|intcomma}} L</strong> · Evening: <strong
+                    class="font-mono text-slate-700">{{evening_litres|intcomma}} L</strong></p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Gross Milk Payable</span>
+                <span
+                    class="px-2 py-0.5 rounded-md bg-orange-50 text-[#ff6b2b] text-[10px] font-bold">Snapshotted</span>
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900"><span
+                    class="text-sm font-semibold text-slate-400">UGX</span>
+                {{filtered_gross_ugx|floatformat:0|intcomma}}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Transporter Comm: <strong
+                    class="font-mono text-indigo-700">UGX {{filtered_commission_ugx|floatformat:0|intcomma}}</strong></p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/75 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active 15-Day Period
+                    Intake</span>
+                {%if active_period%}
+                <span
+                    class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold">{{active_period.status}}</span>
+                {%endif%}
+            </div>
+            <p class="mt-2 text-2xl font-extrabold font-mono text-slate-900">{{period_total_litres|intcomma}} <span
+                    class="text-sm font-semibold text-slate-400">L</span></p>
+            <p class="mt-1 text-[11px] text-slate-500 truncate">{%if active_period%}{{active_period.name}}
+                ({{active_period.start_date|date:"M d"}}–{{active_period.end_date|date:"M d"}}){%else%}No active 15-day
+                period{%endif%}</p>
+        </div>
+
+        <div class="bg-[#0e1726] rounded-xl p-5 text-white shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Buying Rate
+                    ({{target_date|date:"M d"}})</span>
+                <a href="{%url 'inventory:reconciliation_detail'%}"
+                    class="text-[11px] font-bold text-[#ff6b2b] hover:underline">Reconcile Tank →</a>
+            </div>
+            {%if resolved_rate%}
+            <p class="mt-2 text-2xl font-extrabold font-mono text-[#ff6b2b]">UGX
+                {{resolved_rate.price_per_litre|intcomma}}<span class="text-xs text-slate-300">/L</span></p>
+            <p class="mt-1 text-[11px] text-slate-400 truncate">{{resolved_rate.notes|default:"Standard farm-gate rate"}}</p>
+            {%else%}
+            <p class="mt-2 text-base font-bold text-rose-400">No Price Schedule for Date</p>
+            <p class="mt-1 text-[11px] text-slate-400">Configure rate in Dashboard settings</p>
+            {%endif%}
+        </div>
+    </div>
+
+    <!-- Fast Clerk Weigh-In Entry Card -->
+    {%if can_record_collection%}
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div
+            class="px-6 py-4 bg-slate-50/70 border-b border-slate-200/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-slate-900">Fast Clerk Milk Weigh-In Entry</h2>
+                <p class="text-xs text-slate-500">Date and shift stay sticky after submission for rapid sequential
+                    farmer weigh-ins.</p>
+            </div>
+            <div id="collection-rate-banner" data-rate="{{resolved_rate.price_per_litre|default:'0'}}"
+                class="w-full sm:w-auto">
+                {%include "inventory/partials/collection_rate_banner.html"%}
+            </div>
+        </div>
+
+        <form method="post" action="{%url 'inventory:collection_create'%}"
+            hx-post="{%url 'inventory:collection_create'%}" hx-target="#collection-section" hx-swap="outerHTML"
+            class="p-6 space-y-4">
+            {%csrf_token%}
+
+            {%if collection_form.non_field_errors%}
+            <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-semibold">
+                {%for err in collection_form.non_field_errors%}<div>• {{err}}</div>{%endfor%}
+            </div>
+            {%endif%}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Collection
+                        Date *</label>
+                    <input type="date" name="collection_date"
+                        value="{{collection_form.collection_date.value|default:target_date|date:'Y-m-d'}}"
+                        hx-get="{%url 'inventory:collection_rate_banner'%}" hx-target="#collection-rate-banner"
+                        hx-trigger="change" required
+                        class="w-full font-mono rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#ff6b2b] focus:outline-none focus:ring-2 focus:ring-[#ff6b2b]/20">
+                    {%if collection_form.collection_date.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.collection_date.errors.0}}</p>{%endif%}
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Shift
+                        *</label>
+                    {{collection_form.shift}}
+                    {%if collection_form.shift.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.shift.errors.0}}</p>{%endif%}
+                </div>
+
+                <div class="lg:col-span-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="supplier-search-combobox"
+                            class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">Supplier (Search
+                            Code / Name / Phone) *</label>
+                    </div>
+                    <input type="text" id="supplier-search-combobox" list="supplier-datalist"
+                        oninput="syncSupplierCombobox(this.value)"
+                        placeholder="Type FRM-0001, farmer name, 10-digit phone, or village..." autocomplete="off"
+                        class="w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 py-1.5 text-xs font-semibold text-slate-900 focus:bg-white focus:border-[#ff6b2b] focus:outline-none mb-1.5">
+                    <datalist id="supplier-datalist">
+                        {%for sf in searchable_farmers%}
+                        <option
+                            value="{{sf.farmer_code}} — {{sf.full_name}} ({{sf.phone_number}} · {{sf.location_village}})"
+                            data-id="{{sf.pk}}"></option>
+                        {%endfor%}
+                    </datalist>
+                    {{collection_form.farmer}}
+                    {%if collection_form.farmer.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.farmer.errors.0}}</p>{%endif%}
+                </div>
+
+                <div>
+                    <label for="id_litres_collected"
+                        class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Accepted Litres
+                        *</label>
+                    {{collection_form.litres_collected}}
+                    <div id="live-gross-preview-pill"
+                        class="mt-1 rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-800">
+                        Est. Gross: UGX <span id="live-gross-ugx">0</span>
+                    </div>
+                    {%if collection_form.litres_collected.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.litres_collected.errors.0}}</p>{%endif%}
+                </div>
+
+                <div>
+                    <label for="id_transporter_select"
+                        class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Transporter
+                        (Auto / Select)</label>
+                    {{collection_form.transporter}}
+                    {%if collection_form.transporter.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.transporter.errors.0}}</p>{%endif%}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-2 border-t border-slate-100 items-start">
+                <div>
+                    <label for="id_transporter_commission_rate"
+                        class="block text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1">Transporter
+                        Comm / L (UGX)</label>
+                    {{collection_form.transporter_commission_rate}}
+                    <div id="live-comm-preview-pill"
+                        class="mt-1 rounded bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-mono font-bold text-indigo-800">
+                        Est. Comm: UGX <span id="live-comm-ugx">0</span>
+                    </div>
+                    {%if collection_form.transporter_commission_rate.errors%}<p class="mt-1 text-xs text-rose-600">
+                        {{collection_form.transporter_commission_rate.errors.0}}</p>{%endif%}
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Lactometer
+                        (°L)</label>
+                    {{collection_form.lactometer_reading}}
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Rejected
+                        Litres</label>
+                    {{collection_form.rejected_litres}}
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Rejection /
+                        Quality Note</label>
+                    {{collection_form.rejection_reason}}
+                </div>
+                <div class="flex justify-end sm:pt-5">
+                    <button type="submit"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow-sm transition cursor-pointer">
+                        <span>+ Record Milk Weigh-In</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+    {%endif%}
+
+    <!-- Collapsible "Missing Farmers Today" Route Check Bar -->
+    <details class="group bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <summary
+            class="cursor-pointer select-none px-6 py-3.5 bg-amber-50/60 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 hover:bg-amber-50 transition list-none">
+            <div class="flex items-center gap-2.5">
+                <span
+                    class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 text-xs font-extrabold">{{missing_farmers_count}}</span>
+                <span class="text-xs font-extrabold text-slate-800">Missing Farmers Route Check
+                    ({{target_date|date:"Y-m-d"}}{%if shift_filter%} · {{shift_filter}}{%endif%})</span>
+                <span class="text-xs text-slate-500">— Active suppliers who have not yet delivered</span>
+            </div>
+            <span class="text-xs font-bold text-amber-800 group-open:rotate-180 transition">▾</span>
+        </summary>
+        <div class="p-4 bg-white">
+            {%if missing_farmers%}
+            <div class="flex flex-wrap gap-2">
+                {%for mf in missing_farmers%}
+                <button type="button" onclick="selectMissingFarmer('{{mf.pk}}')"
+                    title="Click to select {{mf.full_name}} in weigh-in form"
+                    class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-[#ff6b2b] px-3 py-1.5 text-xs transition cursor-pointer">
+                    <span class="font-mono font-bold text-slate-700">{{mf.farmer_code}}</span>
+                    <span class="font-semibold text-slate-900">{{mf.full_name}}</span>
+                    <span class="text-[10px] text-slate-400">({%if mf.default_transporter%}{{mf.default_transporter.full_name}}{%else%}Direct{%endif%})</span>
+                </button>
+                {%endfor%}
+            </div>
+            {%else%}
+            <p class="text-xs font-semibold text-emerald-700">All active farmers have delivered for
+                {{target_date|date:"Y-m-d"}}{%if shift_filter%} ({{shift_filter}}){%endif%}.</p>
+            {%endif%}
+        </div>
+    </details>
+
+    <!-- Filter Bar & Collections Ledger Table -->
+    <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Milk Collection Ledger</h3>
+                <p class="text-xs text-slate-400">Each delivery snapshots the active buying price for its exact
+                    collection date.</p>
+            </div>
+
+            <form method="get" action="{%url 'inventory:collection_list'%}" hx-get="{%url 'inventory:collection_list'%}"
+                hx-target="#collection-section" hx-swap="outerHTML" class="flex flex-wrap items-center gap-2">
+                <input type="date" name="date" value="{{selected_date_str}}" title="Filter by Collection Date"
+                    class="font-mono rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+
+                <select name="shift"
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="">All Shifts</option>
+                    <option value="MORNING" {%if shift_filter == 'MORNING' %}selected{%endif%}>Morning</option>
+                    <option value="EVENING" {%if shift_filter == 'EVENING' %}selected{%endif%}>Evening</option>
+                </select>
+
+                <select name="transporter"
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+                    <option value="">All Routes</option>
+                    <option value="DIRECT" {%if transporter_filter == 'DIRECT' %}selected{%endif%}>Direct Delivery
+                    </option>
+                    {%for trn in transporters%}
+                    <option value="{{trn.pk}}" {%if transporter_filter == trn.pk|stringformat:"s"%}selected{%endif%}>
+                        {{trn.transporter_code}} — {{trn.full_name}}</option>
+                    {%endfor%}
+                </select>
+
+                <input type="text" name="q" value="{{farmer_q}}" placeholder="Search farmer or COL-#..."
+                    class="rounded-lg bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:bg-white focus:border-[#ff6b2b] focus:outline-none">
+
+                <button type="submit"
+                    class="rounded-lg bg-[#0e1726] hover:bg-slate-800 text-white px-3.5 py-1.5 text-xs font-bold transition cursor-pointer">
+                    Filter
+                </button>
+                {%if selected_date_str or shift_filter or farmer_q or transporter_filter%}
+                <a href="{%url 'inventory:collection_list'%}"
+                    class="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 text-xs font-semibold transition">
+                    Reset
+                </a>
+                {%endif%}
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead>
+                    <tr
+                        class="bg-[#eef3f8] text-left text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        <th class="px-4 py-3">Receipt #</th>
+                        <th class="px-4 py-3">Date &amp; Shift</th>
+                        <th class="px-4 py-3">Farmer</th>
+                        <th class="px-4 py-3">Transporter Route</th>
+                        <th class="px-4 py-3 text-right">Litres</th>
+                        <th class="px-4 py-3 text-right">Rate Snapshot</th>
+                        <th class="px-4 py-3 text-right">Gross Payable</th>
+                        <th class="px-4 py-3 text-center">Quality</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {%for item in collections%}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">{{item.collection_no}}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600">
+                            {{item.collection_date|date:"Y-m-d"}}
+                            {%if item.shift == 'MORNING'%}
+                            <span
+                                class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700">AM</span>
+                            {%else%}
+                            <span
+                                class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700">PM</span>
+                            {%endif%}
+                        </td>
+                        <td class="px-4 py-3">
+                            <a href="{%url 'partners:farmer_detail' item.farmer.pk%}"
+                                class="font-bold text-slate-800 hover:text-[#ff6b2b] transition">
+                                {{item.farmer.full_name}}
+                            </a>
+                            <span class="block text-[10px] font-mono text-slate-400">{{item.farmer.farmer_code}} ·
+                                {{item.farmer.location_village}}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">
+                            {%if item.transporter%}
+                            <span class="font-medium text-slate-700">{{item.transporter.full_name}}</span>
+                            <span
+                                class="block text-[10px] font-mono text-slate-400">{{item.transporter.route_or_zone}}</span>
+                            <span
+                                class="mt-0.5 inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-indigo-700">
+                                UGX {{item.transporter_commission_rate|floatformat:0|intcomma}}/L · Comm: UGX {{item.transporter_commission_amount|floatformat:0|intcomma}}
+                            </span>
+                            {%else%}
+                            <span class="text-slate-400 italic">Direct Delivery</span>
+                            {%endif%}
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">
+                            {{item.litres_collected|intcomma}} L</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-600">UGX
+                            {{item.unit_price_snapshot|floatformat:0|intcomma}}/L</td>
+                        <td class="px-4 py-3 text-right font-mono font-extrabold text-emerald-700">UGX
+                            {{item.gross_amount|floatformat:0|intcomma}}</td>
+                        <td class="px-4 py-3 text-center font-mono text-[11px] text-slate-500">
+                            {%if item.lactometer_reading%}{{item.lactometer_reading}}°L{%else%}—{%endif%}
+                            {%if item.rejected_litres > 0%}
+                            <span class="block text-[10px] text-rose-600 font-bold"
+                                title="{{item.rejection_reason}}">Rej: {{item.rejected_litres}}L</span>
+                            {%endif%}
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                            <a href="{%url 'inventory:collection_receipt' item.pk%}" target="_blank"
+                                class="inline-flex items-center rounded bg-slate-100 hover:bg-slate-200 px-2 py-1 text-[10px] font-bold text-slate-700 transition">Receipt</a>
+                            {%if can_record_collection and item.settlement_period.is_editable and item.farmer_id not in paid_farmer_ids%}
+                            <button type="button"
+                                onclick="openEditCollectionModal('{%url 'inventory:collection_update' item.pk%}', '{{item.collection_no}}', '{{item.farmer.full_name|escapejs}}', '{{item.collection_date|date:'Y-m-d'}}', '{{item.shift}}', '{{item.litres_collected|stringformat:'.2f'}}', '{{item.lactometer_reading|default_if_none:''}}', '{{item.rejected_litres|stringformat:'.2f'}}', '{{item.rejection_reason|escapejs}}', '{{item.transporter_id|default_if_none:''}}', '{{item.transporter_commission_rate|stringformat:'.2f'}}')"
+                                class="inline-flex items-center rounded bg-blue-50 hover:bg-blue-100 px-2 py-1 text-[10px] font-bold text-blue-700 transition cursor-pointer">
+                                Edit
+                            </button>
+                            <form method="post" action="{%url 'inventory:collection_delete' item.pk%}"
+                                hx-post="{%url 'inventory:collection_delete' item.pk%}" hx-target="#collection-section"
+                                hx-swap="outerHTML"
+                                hx-confirm="Void and delete collection {{item.collection_no}} for {{item.farmer.full_name}}?"
+                                class="inline">
+                                {%csrf_token%}
+                                <button type="submit"
+                                    class="inline-flex items-center rounded bg-rose-50 hover:bg-rose-100 px-2 py-1 text-[10px] font-bold text-rose-700 transition cursor-pointer">Void</button>
+                            </form>
+                            {%endif%}
+                        </td>
+                    </tr>
+                    {%empty%}
+                    <tr>
+                        <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                            No milk collection records match the current filter. Use the entry bar above to record
+                            farmer deliveries.
+                        </td>
+                    </tr>
+                    {%endfor%}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {%if can_record_collection%}
+    <!-- Inline Edit Collection Modal -->
+    <div id="edit-collection-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-[#0e1726] text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-extrabold">Edit Collection — <span id="edit-col-no"
+                            class="font-mono text-[#ff6b2b]"></span></h3>
+                    <p id="edit-col-farmer" class="text-[11px] text-slate-400"></p>
+                </div>
+                <button type="button" onclick="document.getElementById('edit-collection-modal').classList.add('hidden')"
+                    class="text-slate-400 hover:text-white font-bold px-2">✕</button>
+            </div>
+            <form id="edit-collection-form" method="post" action="#" hx-post="#" hx-target="#collection-section"
+                hx-swap="outerHTML" class="p-6 space-y-4">
+                {%csrf_token%}
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Date *</label>
+                        <input type="date" name="collection_date" id="edit-col-date" required
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Shift *</label>
+                        <select name="shift" id="edit-col-shift"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+                            <option value="MORNING">Morning</option>
+                            <option value="EVENING">Evening</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Accepted Litres
+                            *</label>
+                        <input type="number" step="0.01" min="0.1" name="litres_collected" id="edit-col-litres" required
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Lactometer (°L)</label>
+                        <input type="number" step="0.1" min="0" name="lactometer_reading" id="edit-col-lacto"
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-indigo-700 mb-1">Transporter</label>
+                        <select name="transporter" id="edit-col-transporter" onchange="onEditTransporterChange(this.value)"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+                            <option value="">Direct Delivery (No Transporter)</option>
+                            {%for trn in transporters%}
+                            <option value="{{trn.pk}}">{{trn.transporter_code}} — {{trn.full_name}}</option>
+                            {%endfor%}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-indigo-700 mb-1">Comm / Litre (UGX)</label>
+                        <input type="number" step="0.01" min="0" name="transporter_commission_rate" id="edit-col-comm-rate"
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Rejected Litres</label>
+                        <input type="number" step="0.01" min="0" name="rejected_litres" id="edit-col-rejected"
+                            class="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Rejection
+                            Reason</label>
+                        <input type="text" name="rejection_reason" id="edit-col-reason"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button"
+                        onclick="document.getElementById('edit-collection-modal').classList.add('hidden')"
+                        class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">Cancel</button>
+                    <button type="submit"
+                        class="rounded-lg bg-[#ff6b2b] hover:bg-[#e55a1d] px-4 py-2 text-xs font-bold text-white shadow-sm cursor-pointer">Save
+                        Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {%endif%}
+
+    <script>
+        var FARMER_TRANSPORTER_MAP = {
+            {%for sf in searchable_farmers%}
+            "{{sf.pk}}": {
+                transporterId: "{{sf.default_transporter_id|default:''}}",
+                commissionRate: "{%if sf.route_tier%}{{sf.route_tier.commission_per_litre|floatformat:2}}{%elif sf.default_transporter%}{{sf.default_transporter.commission_per_litre|floatformat:2}}{%else%}{%endif%}"
+            },
+            {%endfor%}
+        };
+        var TRANSPORTER_RATE_MAP = {
+            {%for trn in transporters%}
+            "{{trn.pk}}": "{{trn.commission_per_litre|floatformat:2}}",
+            {%endfor%}
+        };
+        function getActiveRateValue() {
+            var inner = document.getElementById('collection-rate-data');
+            if (inner && inner.dataset.rate) return parseFloat(inner.dataset.rate) || 0;
+            var banner = document.getElementById('collection-rate-banner');
+            if (banner && banner.dataset.rate) return parseFloat(banner.dataset.rate) || 0;
+            return 0;
+        }
+        function updateLiveGrossPreview() {
+            var litresInput = document.getElementById('id_litres_collected');
+            var outSpan = document.getElementById('live-gross-ugx');
+            if (!litresInput || !outSpan) return;
+            var litres = parseFloat(litresInput.value) || 0;
+            var rate = getActiveRateValue();
+            var gross = Math.round(litres * rate);
+            outSpan.textContent = gross.toLocaleString() + (rate > 0 ? ' (@ ' + Math.round(rate).toLocaleString() + '/L)' : '');
+        }
+        function updateLiveCommissionPreview() {
+            var litresInput = document.getElementById('id_litres_collected');
+            var commInput = document.getElementById('id_transporter_commission_rate');
+            var trnSelect = document.getElementById('id_transporter_select');
+            var outSpan = document.getElementById('live-comm-ugx');
+            if (!outSpan) return;
+            var hasTransporter = trnSelect && trnSelect.value !== '';
+            if (!hasTransporter) {
+                outSpan.textContent = '0 (Direct Delivery)';
+                return;
+            }
+            var litres = litresInput ? (parseFloat(litresInput.value) || 0) : 0;
+            var commRate = commInput ? (parseFloat(commInput.value) || 0) : 0;
+            var totalComm = Math.round(litres * commRate);
+            outSpan.textContent = totalComm.toLocaleString() + (commRate > 0 ? ' (@ ' + Math.round(commRate).toLocaleString() + '/L)' : '');
+        }
+        function onFarmerChange(farmerId) {
+            var trnSelect = document.getElementById('id_transporter_select');
+            var commInput = document.getElementById('id_transporter_commission_rate');
+            if (!trnSelect || !commInput) return;
+            var info = FARMER_TRANSPORTER_MAP[farmerId];
+            if (info && info.transporterId) {
+                trnSelect.value = info.transporterId;
+                commInput.value = info.commissionRate || TRANSPORTER_RATE_MAP[info.transporterId] || '';
+                commInput.disabled = false;
+            } else {
+                trnSelect.value = '';
+                commInput.value = '';
+            }
+            updateLiveCommissionPreview();
+        }
+        function onTransporterChange(transporterId, focusCommInput) {
+            var commInput = document.getElementById('id_transporter_commission_rate');
+            if (!commInput) return;
+            if (transporterId) {
+                var defaultRate = TRANSPORTER_RATE_MAP[transporterId];
+                var farmerSel = document.getElementById('id_farmer_select');
+                var fInfo = farmerSel ? FARMER_TRANSPORTER_MAP[farmerSel.value] : null;
+                if (fInfo && fInfo.transporterId === transporterId && fInfo.commissionRate) {
+                    commInput.value = fInfo.commissionRate;
+                } else if (defaultRate !== undefined) {
+                    commInput.value = defaultRate;
+                }
+                commInput.disabled = false;
+                if (focusCommInput) {
+                    commInput.focus();
+                    commInput.select();
+                }
+            } else {
+                commInput.value = '';
+            }
+            updateLiveCommissionPreview();
+        }
+        function onEditTransporterChange(transporterId) {
+            var commInput = document.getElementById('edit-col-comm-rate');
+            if (!commInput) return;
+            if (transporterId && TRANSPORTER_RATE_MAP[transporterId] !== undefined) {
+                commInput.value = TRANSPORTER_RATE_MAP[transporterId];
+                commInput.focus();
+                commInput.select();
+            } else if (!transporterId) {
+                commInput.value = '0.00';
+            }
+        }
+        function filterFarmerSelect(query) {
+            var sel = document.getElementById('id_farmer_select');
+            if (!sel) return;
+            var q = (query || '').toLowerCase().trim();
+            var firstMatch = null;
+            for (var i = 0; i < sel.options.length; i++) {
+                var opt = sel.options[i];
+                if (!opt.value) continue;
+                var match = !q || opt.text.toLowerCase().indexOf(q) !== -1;
+                opt.hidden = !match;
+                if (match && firstMatch === null) firstMatch = opt.value;
+            }
+            if (q && firstMatch !== null) {
+                sel.value = firstMatch;
+                onFarmerChange(firstMatch);
+            }
+        }
+        function syncSupplierCombobox(rawVal) {
+            var sel = document.getElementById('id_farmer_select');
+            if (!sel) return;
+            var val = (rawVal || '').trim();
+            var codePart = val.split('—')[0].trim().toLowerCase();
+            var matched = false;
+            var list = document.getElementById('supplier-datalist');
+            if (list) {
+                for (var j = 0; j < list.options.length; j++) {
+                    var dOpt = list.options[j];
+                    if (dOpt.value.toLowerCase() === val.toLowerCase() || (codePart && dOpt.value.toLowerCase().indexOf(codePart) === 0)) {
+                        if (dOpt.dataset.id) {
+                            sel.value = dOpt.dataset.id;
+                            onFarmerChange(dOpt.dataset.id);
+                            matched = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!matched) {
+                filterFarmerSelect(val);
+            }
+        }
+        function selectMissingFarmer(farmerId) {
+            var sel = document.getElementById('id_farmer_select');
+            var combo = document.getElementById('supplier-search-combobox');
+            var litres = document.getElementById('id_litres_collected');
+            if (sel) {
+                sel.value = farmerId;
+                onFarmerChange(farmerId);
+                if (combo && sel.selectedIndex >= 0) {
+                    combo.value = sel.options[sel.selectedIndex].text;
+                }
+                if (litres) litres.focus();
+            }
+        }
+        function openEditCollectionModal(url, colNo, farmerName, cDate, shift, litres, lacto, rejected, reason, transporterId, commRate) {
+            var form = document.getElementById('edit-collection-form');
+            form.setAttribute('action', url);
+            form.setAttribute('hx-post', url);
+            if (window.htmx) htmx.process(form);
+            document.getElementById('edit-col-no').textContent = colNo;
+            document.getElementById('edit-col-farmer').textContent = farmerName;
+            document.getElementById('edit-col-date').value = cDate;
+            document.getElementById('edit-col-shift').value = shift;
+            document.getElementById('edit-col-litres').value = litres;
+            document.getElementById('edit-col-lacto').value = lacto;
+            document.getElementById('edit-col-rejected').value = rejected;
+            document.getElementById('edit-col-reason').value = reason;
+            var trnField = document.getElementById('edit-col-transporter');
+            if (trnField) trnField.value = transporterId || '';
+            var commField = document.getElementById('edit-col-comm-rate');
+            if (commField) commField.value = commRate || '0.00';
+            document.getElementById('edit-collection-modal').classList.remove('hidden');
+        }
+        updateLiveGrossPreview();
+        updateLiveCommissionPreview();
+        (function () {
+            var farmerSel = document.getElementById('id_farmer_select');
+            if (farmerSel && farmerSel.value) {
+                onFarmerChange(farmerSel.value);
+            }
+            if (farmerSel) farmerSel.focus();
+        })();
+    </script>
+</div>

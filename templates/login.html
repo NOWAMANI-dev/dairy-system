@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Log-In — Dairy Management System{% endblock %}
+
+{% block auth_content %}
+<div class="min-h-screen w-full flex items-center justify-center bg-slate-950 bg-cover bg-center bg-no-repeat relative px-4 py-16"
+    style="background-image: url('{% static 'images/dairy-farm-hero.png' %}');">
+    <!-- Atmospheric Twilight Overlay -->
+    <div class="absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"></div>
+
+    <!-- Centered Translucent Login Card -->
+    <div
+        class="relative z-10 w-full max-w-[370px] rounded-2xl bg-[#2b282c]/85 backdrop-blur-md px-8 pt-12 pb-7 shadow-[0_25px_60px_rgba(0,0,0,0.65)] border border-white/10">
+
+        <!-- Floating Blue User Avatar on Top Edge -->
+        <div class="absolute -top-11 left-1/2 -translate-x-1/2 flex flex-col items-center">
+            <svg class="w-20 h-20 drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]" viewBox="0 0 100 100" fill="none"
+                xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="avatarHeadGrad" x1="30" y1="10" x2="70" y2="55" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#6366f1" />
+                        <stop offset="60%" stop-color="#3b4cca" />
+                        <stop offset="100%" stop-color="#1e299b" />
+                    </linearGradient>
+                    <linearGradient id="avatarBodyGrad" x1="20" y1="50" x2="80" y2="95" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#4f46e5" />
+                        <stop offset="50%" stop-color="#2a36b1" />
+                        <stop offset="100%" stop-color="#17207a" />
+                    </linearGradient>
+                </defs>
+                <!-- Shoulders / Torso -->
+                <path d="M18 76 C18 61, 34 55, 50 55 C66 55, 82 61, 82 76 C82 88, 68 95, 50 95 C32 95, 18 88, 18 76 Z"
+                    fill="url(#avatarBodyGrad)" />
+                <!-- Collar V-Neck Highlight -->
+                <path d="M38 56 L50 67 L62 56" fill="#1e1b4b" opacity="0.55" />
+                <!-- Head -->
+                <ellipse cx="50" cy="34" rx="16" ry="19" fill="url(#avatarHeadGrad)" />
+            </svg>
+        </div>
+
+        <!-- Title -->
+        <h1 class="text-center text-white text-lg font-extrabold tracking-wider uppercase mb-6">
+            LOG-IN
+        </h1>
+
+        <form method="post" id="dairy-login-form" class="space-y-5">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div
+                class="rounded-lg bg-rose-500/20 border border-rose-400/40 px-3 py-2 text-xs text-rose-200 text-center">
+                Invalid username or password.
+            </div>
+            {% endif %}
+
+            <!-- Username Field -->
+            <div>
+                <label for="id_username" class="block text-xs font-bold text-white tracking-wide mb-1">
+                    Username
+                </label>
+                <input type="text" name="username" id="id_username" required autofocus
+                    placeholder="Enter your staff username"
+                    class="w-full bg-transparent border-0 border-b border-white/70 focus:border-[#ff6b2b] text-xs text-white placeholder-white/40 py-1.5 focus:outline-none transition">
+            </div>
+
+            <!-- Password Field with Show/Hide Toggle -->
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label for="id_password" class="block text-xs font-bold text-white tracking-wide">
+                        Password
+                    </label>
+                    <button type="button" id="toggle-password-btn"
+                        onclick="var p = document.getElementById('id_password'); var b = document.getElementById('toggle-password-btn'); if (p.type === 'password') { p.type = 'text'; b.textContent = 'Hide'; } else { p.type = 'password'; b.textContent = 'Show'; }"
+                        class="text-[10px] font-semibold text-slate-300 hover:text-white transition">
+                        Show
+                    </button>
+                </div>
+                <input type="password" name="password" id="id_password" required placeholder="Enter your password"
+                    class="w-full bg-transparent border-0 border-b border-white/70 focus:border-[#ff6b2b] text-xs text-white placeholder-white/40 py-1.5 focus:outline-none transition">
+            </div>
+
+            <!-- DairyERP Brand Login Button -->
+            <div class="pt-2">
+                <button type="submit"
+                    class="w-full rounded-full bg-gradient-to-r from-[#ff5722] via-[#ff6b2b] to-[#e85a1b] hover:brightness-110 active:scale-[0.99] text-white text-xs font-bold py-2.5 shadow-lg shadow-orange-950/50 transition">
+                    Sign In to DairyERP
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

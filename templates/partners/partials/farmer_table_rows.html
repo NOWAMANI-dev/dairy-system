@@ -1,0 +1,113 @@
+{% for farmer in farmers %}
+<tr class="hover:bg-emerald-50/40 transition">
+    <td class="px-4 py-3.5 font-mono tabular-nums text-xs font-bold text-emerald-700">
+        <a href="{% url 'partners:farmer_detail' farmer.pk %}"
+            class="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 hover:bg-emerald-100 transition">
+            {{ farmer.farmer_code }}
+        </a>
+    </td>
+    <td class="px-4 py-3.5">
+        <a href="{% url 'partners:farmer_detail' farmer.pk %}"
+            class="font-bold text-slate-900 hover:text-emerald-700 transition">
+            {{ farmer.full_name }}
+        </a>
+        {% if farmer.alt_contact_info %}
+        <div class="text-[11px] text-slate-400 mt-0.5">{{ farmer.alt_contact_info }}</div>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3.5 font-mono tabular-nums text-xs font-medium text-slate-700">
+        {{ farmer.phone_number }}
+    </td>
+    <td class="px-4 py-3.5 text-xs text-slate-700 font-semibold">
+        {{ farmer.location_village }}
+        {% if farmer.branch %}
+        <span class="block font-mono text-[10px] font-bold text-indigo-700">{{ farmer.branch.branch_code }}</span>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3.5 text-xs">
+        {% if farmer.default_transporter %}
+        <span
+            class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800 border border-slate-200">
+            <span class="font-mono text-[11px] font-bold text-emerald-700">{{ farmer.default_transporter.transporter_code }}</span>
+            <span>{{ farmer.default_transporter.full_name }}</span>
+        </span>
+        {% if farmer.route_tier %}
+        <span class="block mt-1 font-mono text-[10px] text-slate-500">{{ farmer.route_tier.route_name }} ({{ farmer.route_tier.distance_km }}km @ {{ farmer.route_tier.commission_per_litre|floatformat:0 }}/L)</span>
+        {% endif %}
+        {% else %}
+        <span
+            class="inline-flex items-center rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 border border-blue-200">
+            Self-Delivery
+        </span>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3.5 text-xs">
+        {% if farmer.payment_preference == 'MOBILE_MONEY' %}
+        <span
+            class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 border border-amber-200">
+            MoMo (<span class="font-mono">{{ farmer.mobile_money_number|default:farmer.phone_number }}</span>)
+        </span>
+        {% else %}
+        <span
+            class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 border border-slate-200">
+            Cash
+        </span>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3.5">
+        {% if farmer.status == 'ACTIVE' %}
+        <span
+            class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            ACTIVE
+        </span>
+        {% elif farmer.status == 'SUSPENDED' %}
+        <span
+            class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+            SUSPENDED
+        </span>
+        {% else %}
+        <span
+            class="font-mono inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700 border border-slate-300">
+            INACTIVE
+        </span>
+        {% endif %}
+    </td>
+    <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-1">
+        <a href="{% url 'partners:farmer_detail' farmer.pk %}"
+            class="inline-flex items-center text-xs font-bold text-slate-700 hover:text-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 transition">
+            Passbook
+        </a>
+        {% if can_manage_farmers %}
+        <button type="button" hx-get="{% url 'partners:farmer_edit' farmer.pk %}" hx-target="#farmer-management-section"
+            hx-swap="outerHTML"
+            class="text-xs font-bold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition">
+            Edit
+        </button>
+        <form hx-post="{% url 'partners:farmer_status_toggle' farmer.pk %}" hx-target="#farmer-management-section"
+            hx-swap="outerHTML" action="{% url 'partners:farmer_status_toggle' farmer.pk %}" method="post"
+            class="inline">
+            {% csrf_token %}
+            {% if farmer.status == 'ACTIVE' %}
+            <input type="hidden" name="status" value="SUSPENDED">
+            <button type="submit"
+                class="text-xs font-bold text-amber-700 hover:text-amber-900 px-2.5 py-1 rounded-lg border border-amber-200 hover:bg-amber-50 transition">
+                Suspend
+            </button>
+            {% else %}
+            <input type="hidden" name="status" value="ACTIVE">
+            <button type="submit"
+                class="text-xs font-bold text-emerald-700 hover:text-emerald-900 px-2.5 py-1 rounded-lg border border-emerald-200 hover:bg-emerald-50 transition">
+                Activate
+            </button>
+            {% endif %}
+        </form>
+        {% endif %}
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="8" class="px-4 py-12 text-center text-sm text-slate-400">
+        No farmers match your current search or filter criteria.
+    </td>
+</tr>
+{% endfor %}

@@ -1,0 +1,2 @@
+# Modular Django applications package
+
